@@ -31,7 +31,7 @@ User Access Key를 발급한 NHN Cloud 계정 또는 IAM 계정에는 대상 프
 | --- | --- |
 | `user_access_key_id` | NHN Cloud 공공 API 보안 설정에서 발급한 **User Access Key ID** |
 | `secret_access_key` | 위 User Access Key ID와 함께 발급된 **Secret Access Key** |
-| `rds_appkey` | 대상 프로젝트의 **RDS for MySQL 서비스 Appkey** 또는 **프로젝트 통합 Appkey** |
+| `rds_appkey` | 대상 프로젝트의 **RDS for MySQL 서비스 Appkey** |
 | `db_instance_id` | 백업 대상 **MySQL DB 인스턴스 UUID** |
 | `storage_tenant_id` | 대상 Object Storage의 API 엔드포인트 설정에서 확인한 **테넌트 ID** |
 | `storage_username` | Object Storage에 접근할 **NHN Cloud 계정 ID 또는 IAM 계정 ID** |
