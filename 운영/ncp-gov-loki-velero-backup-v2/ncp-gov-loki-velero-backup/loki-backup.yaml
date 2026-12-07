@@ -1,0 +1,12 @@
+apiVersion: velero.io/v1
+kind: Backup
+metadata:
+  name: loki-backup-test
+  namespace: velero
+spec:
+  includedNamespaces:
+    - logging
+  storageLocation: default
+  snapshotVolumes: false
+  defaultVolumesToFsBackup: false
+  ttl: 720h0m0s

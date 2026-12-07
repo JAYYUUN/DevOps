@@ -1,0 +1,30 @@
+image:
+  repository: velero/velero
+  tag: v1.18.2
+initContainers:
+  - name: velero-plugin-for-aws
+    image: velero/velero-plugin-for-aws:v1.14.3
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: YOUR_BUCKET_NAME
+      prefix: velero
+      default: true
+      config:
+        region: gov-standard
+        s3ForcePathStyle: "true"
+        s3Url: https://kr.object.private.gov-ncloudstorage.com
+        checksumAlgorithm: ""
+  uploaderType: kopia
+credentials:
+  useSecret: true
+  existingSecret: cloud-credentials
+backupsEnabled: true
+snapshotsEnabled: false
+deployNodeAgent: true
+nodeAgent:
+  podVolumePath: /var/lib/kubelet/pods
