@@ -5,8 +5,7 @@
 Loki가 Block Storage에 저장한 로그 데이터를 Velero를 통해 NCP 공공
 Object Storage에 정기적으로 백업한다.
 
-실시간 로그 이중 저장이 아닌, 장애 발생 시 데이터를 복구하기 위한
-백업 구성이다.
+장애 발생 시 데이터를 복구하기 위한 백업 구성이다.
 
 ## 2. Velero란?
 
@@ -66,21 +65,20 @@ Application / Kubernetes Logs
 5. 해당 워커 노드의 Node Agent가 볼륨 내부 파일을 읽는다.
 6. Kopia를 통해 Object Storage에 데이터를 백업한다.
 
-Kopia는 중복 데이터를 제거하므로 매번 전체 데이터를 다시 전송하지
-않아도 된다.
+Kopia는 중복 데이터를 제거하므로 매번 전체 데이터를 다시 전송하지 않아도 된다.
 
 ## 4. 필수 조건
 
 - NCP Object Storage 버킷 생성
 - Object Storage 접근 권한이 있는 Access Key / Secret Key
-- Object Storage Endpoint로 HTTPS 443 통신 가능
+- Object Storage Endpoint로 HTTPS 443 통신 가능 (접근제어 설정을 했을 경우, Private 앤드포인트로만 접근 가능함.)
 - NKS Block Storage CSI Add-on 설치
 - Velero Node Agent 활성화
 - Loki Pod의 백업 대상 Volume Annotation 설정
 
 ### 스토리지 유형 주의사항
 
-Velero FSB는 hostPath 유형의 볼륨을 지원하지 않는다.
+Velero FSB는 hostPath 유형의 볼륨에 대한 백업을 지원하지 않는다.
 
 | PV 유형 | FSB 지원 |
 |---|---|
