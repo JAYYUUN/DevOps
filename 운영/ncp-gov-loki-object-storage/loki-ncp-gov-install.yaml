@@ -1,0 +1,197 @@
+# NCP 공공 수도권 NKS에 Loki를 새로 설치하는 YAML입니다.
+# Spring과 Alloy는 이미 배포되어 있다고 가정합니다.
+#
+# 필수 입력
+# - 버킷 이름: loki-s3-settings.yaml의 LOKI_S3_BUCKET에 입력합니다.
+# - 인증키 두 값: loki-s3-credentials.yaml의 stringData에 입력합니다.
+#
+# 내 환경과 다를 때만 수정
+# - 버킷 리전: loki-s3-settings.yaml의 LOKI_S3_ENDPOINT와 LOKI_S3_REGION을 함께 변경합니다.
+# - 네임스페이스: 이 파일의 namespace 4곳, 설정 ConfigMap, Secret의 namespace를 함께 변경하고,
+#   Alloy와 Grafana의 Loki Service 주소에도 같은 네임스페이스를 사용합니다.
+# - StorageClass: kubectl get storageclass 로 실제 클래스 이름을 확인합니다.
+# - PVC 용량: 10Gi는 Loki 로컬 작업 공간의 초기값입니다. 환경에 맞춰 조정합니다.
+# - 이미지: grafana/loki:3.7.9를 사용합니다. 내부 레지스트리를 쓰는 환경이면 image를 수정합니다.
+#
+# 사전 확인
+#   kubectl get namespace logging
+#   kubectl get storageclass nks-block-storage
+# 버킷이 이미 생성되어 있고 사용하려는 API 인증키로 접근할 수 있는지 확인합니다.
+#
+# 최초 적용
+#   kubectl apply -f loki-s3-settings.yaml -f loki-s3-credentials.yaml
+#   kubectl apply -f loki-ncp-gov-install.yaml
+#   kubectl -n logging rollout status deployment/loki --timeout=180s
+#
+# 설정 ConfigMap 또는 Secret을 변경한 경우, 해당 YAML을 다시 적용한 뒤
+# Loki Pod를 재시작해야 새 환경변수를 읽습니다.
+#   kubectl -n logging rollout restart deployment/loki
+#
+# Alloy 설정
+# - 기존 ConfigMap의 data.config.alloy 또는 Helm values의
+#   alloy.configMap.content에서 연결된 loki.write를 찾습니다.
+# - 해당 블록의 endpoint.url 한 줄을 아래와 같이 설정합니다.
+#     url = "http://loki.logging.svc.cluster.local:3100/loki/api/v1/push"
+# - Alloy와 Loki가 같은 네임스페이스라면
+#   http://loki:3100/loki/api/v1/push 도 사용할 수 있습니다.
+# - Service 이름 또는 네임스페이스를 바꾸면 이 주소와 Grafana URL도 맞춥니다.
+# - Grafana에서 Loki 데이터소스를 추가할 때는 다음 기본 URL을 사용합니다.
+#     http://loki.logging.svc.cluster.local:3100
+#
+# 검증
+# - Spring 요청을 발생시킨 뒤 Grafana Explore에서 새 로그를 조회합니다.
+# - Loki가 청크를 플러시한 뒤 NCP 콘솔에서 버킷에 객체가 생겼는지 확인합니다.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-s3-config
+  namespace: logging
+data:
+  loki.yaml: |
+    # 클러스터 내부 Alloy에서 전송하는 단일 테넌트 구성입니다.
+    auth_enabled: false
+
+    server:
+      http_listen_port: 3100
+
+    common:
+      path_prefix: /loki
+      replication_factor: 1
+      ring:
+        instance_addr: 127.0.0.1
+        kvstore:
+          store: inmemory
+
+    schema_config:
+      configs:
+        # 신규 설치용 시작 날짜입니다. 과거 날짜로 두면 설치 즉시 S3를 사용합니다.
+        - from: "2026-01-01"
+          store: tsdb
+          object_store: s3
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+
+    storage_config:
+      aws:
+        # Deployment가 별도 설정 ConfigMap을 환경변수로 읽습니다.
+        endpoint: '${LOKI_S3_ENDPOINT}'
+        region: '${LOKI_S3_REGION}'
+        bucketnames: '${LOKI_S3_BUCKET}'
+
+        # 버킷 이름은 요청 경로에 사용하고 HTTPS로 연결합니다.
+        s3forcepathstyle: true
+        insecure: false
+        # 아래 두 값은 Deployment에 연결한 Kubernetes Secret에서 읽습니다.
+        access_key_id: '${LOKI_S3_ACCESS_KEY_ID}'
+        secret_access_key: '${LOKI_S3_SECRET_ACCESS_KEY}'
+      tsdb_shipper:
+        active_index_directory: /loki/tsdb-index
+        cache_location: /loki/tsdb-cache
+
+    ingester:
+      wal:
+        dir: /loki/wal
+
+    compactor:
+      # 이 예시에는 로그 보존 기간에 따른 자동 삭제를 설정하지 않았습니다.
+      working_directory: /loki/compactor
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: loki-s3-workdir
+  namespace: logging
+spec:
+  # 현재 NKS의 Block Storage 클래스입니다. 이름이 다를 때만 수정합니다.
+  storageClassName: nks-block-storage
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # WAL, 인덱스 작업 파일 및 캐시용 PVC의 초기 크기입니다.
+      # 여기에 지정한 용량은 Object Storage 버킷 용량과 별개입니다.
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki
+  namespace: logging
+spec:
+  # 단일 바이너리와 RWO PVC를 사용하는 구성입니다.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: loki
+  template:
+    metadata:
+      labels:
+        app: loki
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.9
+          args:
+            - -target=all
+            - -config.file=/etc/loki-custom/loki.yaml
+            - -config.expand-env=true
+          envFrom:
+            - configMapRef:
+                name: loki-s3-settings
+          env:
+            - name: LOKI_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: loki-s3-credentials
+                  key: LOKI_S3_ACCESS_KEY_ID
+            - name: LOKI_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: loki-s3-credentials
+                  key: LOKI_S3_SECRET_ACCESS_KEY
+          ports:
+            - name: http
+              containerPort: 3100
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki-custom
+              readOnly: true
+            - name: workdir
+              mountPath: /loki
+      volumes:
+        - name: config
+          configMap:
+            name: loki-s3-config
+        - name: workdir
+          persistentVolumeClaim:
+            claimName: loki-s3-workdir
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: logging
+spec:
+  type: ClusterIP
+  selector:
+    app: loki
+  ports:
+    - name: http
+      port: 3100
+      targetPort: http
