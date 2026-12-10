@@ -1,5 +1,80 @@
 # AWS 3-Tier Architecture · Terraform 모듈
 
+# AWS 3-Tier Terraform 모듈 구조와 값의 흐름
+
+## 1. 왜 모듈로 나누나?
+
+이 프로젝트에는 외부 ALB와 내부 ALB가 하나씩 있다. 둘 다 ALB, 리스너, 타깃 그룹이 필요하고, 달라지는 것은 **어느 서브넷에 배치하고 어느 서버로 요청을 보낼지**다. 그래서 ALB를 만드는 코드는 `modules/alb/`에 한 번 작성하고, 루트 `main.tf`에서 서로 다른 값을 넣어 두 번 호출한다.
+
+WEB과 WAS도 같은 원리다. EC2를 생성하고 디스크와 보안 그룹을 연결하는 코드는 `modules/compute/`에서 공유한다. WEB을 만들 때는 Nginx 설정을, WAS를 만들 때는 애플리케이션과 DB 접속 설정을 넘긴다.
+
+이렇게 나누면 **환경별 사양은 `terraform.tfvars`에서**, **각 리소스를 만드는 방식은 해당 모듈에서**, **리소스 사이의 연결은 루트 `main.tf`에서** 관리할 수 있다.
+
+## 2. 디렉토리와 파일은 어떻게 구성되나?
+
+`terraform plan`을 실행하는 프로젝트 폴더가 **루트**다. 그 아래 `modules/`에 `network`, `security`, `alb`, `compute`, `rds` 다섯 개의 모듈이 있다. 루트와 모듈에는 이름이 같은 파일이 있지만 담당하는 범위가 다르다.
+
+| 파일 | 루트에서 하는 일 | 모듈 안에서 하는 일 |
+| --- | --- | --- |
+| `variables.tf` | `network`, `web`, `was`, `rds`처럼 프로젝트 전체에서 사용할 설정의 타입과 기본값을 정의한다. | 해당 모듈이 호출될 때 받을 입력을 정의한다. 예를 들어 `network` 모듈은 `vpc_cidr`와 `subnets`를 받는다. |
+| `main.tf` | 모듈을 호출하고, 설정값과 다른 모듈의 결과를 필요한 곳에 전달한다. | 전달받은 값으로 실제 AWS 리소스를 정의한다. 예를 들어 `network` 모듈은 VPC, 서브넷, 라우팅 테이블을 구성한다. |
+| `outputs.tf` | 접속 URL과 EC2 ID처럼 배포 후 사용자가 `terraform output`으로 확인할 값을 정의한다. | VPC ID나 ALB DNS처럼 루트에서 꺼내 쓸 값을 정의한다. |
+| `versions.tf` | 사용할 Terraform과 AWS Provider의 버전 범위를 지정한다. | 해당 모듈에서 사용하는 Provider가 `hashicorp/aws`임을 선언한다. |
+
+루트에는 다음 파일도 있다.
+
+- **`terraform.tfvars.example` / `terraform.tfvars`** — 예시 파일을 `terraform.tfvars`로 복사하고, 계정 ID, CIDR, 포트, 서버 사양 등 실제 배포값을 적는다.
+- **`providers.tf`** — 배포할 AWS 계정과 리전을 설정하고 기본 EC2 AMI를 조회한다. `.terraform.lock.hcl`에는 선택된 Provider 버전이 기록된다.
+- **`iam.tf`** — WAS가 해당 RDS의 인증 정보를 Secrets Manager에서 읽을 수 있도록 IAM 역할과 인스턴스 프로파일을 구성한다.
+- **`templates/`** — WEB과 WAS의 부팅 스크립트가 있다. 루트 `main.tf`가 스크립트에 포트, 내부 ALB 주소, DB 주소를 채워 `compute` 모듈로 넘긴다.
+
+## 3. 루트 `main.tf`는 어떤 값을 주고받나?
+
+루트 `main.tf`가 모듈에 넘기는 값에는 두 종류가 있다. **CIDR이나 포트는 사용자가 정하므로 `terraform.tfvars`에서 읽고**, **VPC ID나 ALB 주소는 AWS가 생성하므로 해당 모듈의 출력에서 가져온다.** 모듈의 출력은 `module.<호출 이름>.<출력 이름>`으로 읽는다.
+
+| 루트의 모듈 호출 | 루트가 모듈에 넘기는 주요 입력 | 모듈에서 받아오는 출력과 사용처 |
+| --- | --- | --- |
+| `module.network` | VPC CIDR, AZ별 서브넷 CIDR, NAT 배치 방식 | `vpc_id`는 보안 그룹과 ALB 구성에 사용한다. `subnet_ids`는 WEB·WAS·ALB·RDS를 배치할 때 사용한다. |
+| `module.security` | VPC ID, 외부 접속 허용 CIDR, 각 계층의 리스너·서비스 포트 | `security_group_ids`에서 계층별 보안 그룹 ID를 꺼내 ALB, EC2, RDS에 연결한다. |
+| `module.rds` | DB 서브넷 ID, DB 보안 그룹 ID, MySQL 사양·포트·백업 설정 | `host`는 WAS의 DB 접속 주소가 된다. `secret_arn`은 WAS가 읽을 DB 인증 정보를 가리킨다. |
+| `module.was` | WAS 서브넷·보안 그룹 ID, EC2 사양, IAM 프로파일, DB 접속 정보를 넣은 부팅 스크립트 | `instance_ids`를 내부 ALB에 넘겨 WAS를 타깃으로 등록한다. |
+| `module.internal_alb` | WAS 서브넷, 내부 ALB 보안 그룹, 리스너 포트, WAS 포트와 EC2 ID | `dns_name`을 WEB의 Nginx 설정에 넣는다. Nginx가 `/api` 요청을 전달할 주소다. |
+| `module.web` | WEB 서브넷·보안 그룹 ID, EC2 사양, 내부 ALB 주소를 넣은 부팅 스크립트 | `instance_ids`를 외부 ALB에 넘겨 WEB을 타깃으로 등록한다. |
+| `module.public_alb` | 퍼블릭 서브넷, 외부 ALB 보안 그룹, 리스너 설정, WEB 포트와 EC2 ID | `dns_name`으로 루트 `outputs.tf`에서 최종 접속 주소인 `web_url`과 `api_url`을 만든다. |
+
+### 예시 1. VPC CIDR을 넘기고 VPC ID를 받아오는 과정
+
+`terraform.tfvars`에서 VPC CIDR을 `10.30.0.0/16`으로 정했다고 하자. 루트 `main.tf`에서 이 값이 쓰이는 부분은 다음과 같다.
+
+```hcl
+# 루트 main.tf에서 관련 입력만 발췌
+module "network" {
+  source   = "./modules/network"
+  vpc_cidr = var.network.vpc_cidr
+}
+
+module "security" {
+  source = "./modules/security"
+  vpc_id = module.network.vpc_id
+}
+```
+
+`source`는 사용할 모듈의 폴더다. `vpc_cidr = var.network.vpc_cidr`는 **오른쪽에서 루트의 설정값을 읽어 왼쪽의 모듈 입력에 넣는다**는 뜻이다. 따라서 `modules/network/main.tf`에서 `var.vpc_cidr`를 읽으면 `10.30.0.0/16`이 들어 있다.
+
+이 CIDR로 VPC가 생성되면 AWS가 VPC ID를 부여한다. `modules/network/outputs.tf`는 그 ID를 `vpc_id`로 내보낸다. 두 번째 블록에서 루트가 `module.network.vpc_id`를 읽어 `security` 모듈에 전달하므로, **보안 그룹이 방금 만든 VPC 안에 생성된다.**
+
+### 예시 2. WAS 포트를 한 곳에서 바꿔 여러 리소스에 적용하는 과정
+
+`terraform.tfvars`에서 `was.service_port`를 `8081`로 설정하면, 루트 `main.tf`는 그 값 하나를 세 곳에 전달한다.
+
+| 값을 받는 곳 | `8081`이 의미하는 것 |
+| --- | --- |
+| WAS 부팅 스크립트 | 애플리케이션이 `8081` 포트에서 요청을 받는다. |
+| 내부 ALB 모듈의 `target_port` | ALB가 WAS의 `8081` 포트로 요청을 보낸다. |
+| 보안 모듈의 WAS 포트 | 내부 ALB에서 WAS의 `8081`로 가는 트래픽을 허용한다. |
+
+여기서 **내부 ALB가 WEB의 요청을 받는 포트**는 `internal_alb.listener_port`로 따로 정한다. 이 값이 `80`이면 실제 요청 경로는 **WEB → 내부 ALB의 `80` → WAS의 `8081`**이 된다. 각 포트를 한 곳에서 정하고, 그 포트를 사용하는 모든 구성 요소에 루트 `main.tf`가 같은 값을 전달하는 구조다.
+
 AWS 서울 리전의 가용 영역(AZ) 두 곳에 WEB과 WAS를 한 대씩 배치한다. 외부 ALB가 WEB 두 대로 요청을 분산하고, WEB은 `/api` 요청을 내부 ALB를 통해 WAS로 전달한다. WAS는 RDS for MySQL에 접속한다.
 
 | 구간 | 역할 |
