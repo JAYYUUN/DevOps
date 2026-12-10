@@ -128,7 +128,7 @@ terraform plan
 | 명령 | 하는 일 |
 | --- | --- |
 | `terraform init` | 현재 폴더를 초기화하고 AWS Provider를 내려받는다. |
-| `terraform validate` | 파일의 문법과 설정 구조를 검사한다. AWS 인증 확인은 다음 단계에서 한다. |
+| `terraform validate` | 파일의 문법과 설정 구조를 검사한다. |
 | `terraform plan` | 이 예제에서는 AWS에 접속해 계정 ID를 조회하고, 계획 결과에 표시한다. |
 
 `terraform plan`의 **`Changes to Outputs` 아래 `aws_account_id`**가 3단계의 `Account`와 같으면 AWS CLI와 Terraform이 같은 계정에 연결된 것이다. 연결 확인은 여기서 완료된다. [Terraform AWS 시작 가이드](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/aws-create) · [AWS 계정 정보 조회 데이터 소스](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity)
