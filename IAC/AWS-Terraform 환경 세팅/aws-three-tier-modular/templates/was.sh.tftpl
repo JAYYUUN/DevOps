@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+dnf install -y mariadb105
+install -d -m 0755 /opt/three-tier
+curl --fail --silent --show-error --retry 3 \
+  https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+  -o /opt/three-tier/rds-ca.pem
+
+cat > /opt/three-tier/app.py <<'PYTHON'
+${app}PYTHON
+
+cat > /etc/systemd/system/three-tier-was.service <<'SYSTEMD'
+[Unit]
+Description=Three-tier lab WAS
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+Environment=AWS_DEFAULT_REGION=${region}
+Environment=LISTEN_PORT=${listen_port}
+Environment=HEALTH_PATH=${health_path}
+Environment=DB_HOST=${db_host}
+Environment=DB_PORT=${db_port}
+Environment=DB_NAME=${db_name}
+Environment=DB_SECRET_ARN=${secret_arn}
+ExecStart=/usr/bin/python3 /opt/three-tier/app.py
+Restart=on-failure
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+SYSTEMD
+
+systemctl daemon-reload
+systemctl enable --now three-tier-was
