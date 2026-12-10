@@ -112,7 +112,7 @@ output "aws_account_id" {
 
 | 설정 | 하는 일 |
 | --- | --- |
-| `required_providers` | AWS API 연동에 사용할 `hashicorp/aws` Provider를 지정한다. |
+| `required_providers` | AWS API 연동에 사용할 `hashicorp/aws` Provider를 지정한다. Provider란 Terraform 코드를 CSP(AWS, NCP 등)가 이해할 수 있는 API 형태로 변환해주는 중개 역할을 한다.|
 | `provider "aws"` | AWS Provider가 사용할 기본 리전을 서울로 지정한다. |
 | `data "aws_caller_identity"` | AWS API를 호출해 현재 인증된 계정의 정보를 읽는다. |
 | `output "aws_account_id"` | 조회한 AWS 계정 ID를 계획 결과에 표시한다. |
