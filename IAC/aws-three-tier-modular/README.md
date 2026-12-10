@@ -1,4 +1,4 @@
-# AWS 3-Tier Architecture · Terraform 모듈형 실습
+# AWS 3-Tier Architecture · Terraform 모듈
 
 AWS 서울 리전의 가용 영역(AZ) 두 곳에 WEB과 WAS를 한 대씩 배치한다. 외부 ALB가 WEB 두 대로 요청을 분산하고, WEB은 `/api` 요청을 내부 ALB를 통해 WAS로 전달한다. WAS는 RDS for MySQL에 접속한다.
 
