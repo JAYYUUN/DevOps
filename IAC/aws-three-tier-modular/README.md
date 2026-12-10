@@ -4,7 +4,7 @@ AWS 서울 리전의 가용 영역(AZ) 두 곳에 WEB과 WAS를 한 대씩 배�
 
 | 구간 | 역할 |
 | --- | --- |
-| 실습 PC → 외부 ALB → WEB 2대 | 허용된 공인 IP에서 요청을 받고 Nginx로 전달 |
+| 서비스 트래픽 → 외부 ALB → WEB 2대 | 허용된 공인 IP에서 요청을 받고 Nginx로 전달 |
 | WEB → 내부 ALB → WAS 2대 | Nginx가 `/api` 요청을 WAS로 전달 |
 | WAS → RDS for MySQL | WAS가 MySQL에 연결해 `SELECT 1` 실행 |
 
@@ -17,17 +17,17 @@ WEB, WAS, RDS는 프라이빗 또는 격리 서브넷에 배치한다. WEB과 WA
 | 경로 | 담당 |
 | --- | --- |
 | `modules/network/` | VPC, AZ별 서브넷, 인터넷 게이트웨이, NAT, 라우팅 테이블 |
-| `modules/security/` | 각 계층의 보안 그룹과 허용 포트 |
+| `modules/security/` | 각 계층의 보안 그룹 |
 | `modules/alb/` | ALB, 리스너, 타깃 그룹, 헬스 체크. 외부용과 내부용으로 각각 호출 |
 | `modules/compute/` | EC2, 디스크, 초기 설정 적용. WEB용과 WAS용으로 각각 호출 |
 | `modules/rds/` | RDS for MySQL, DB 서브넷 그룹, Secrets Manager 관리형 비밀번호 |
 | `templates/` | EC2 부팅 시 실행할 Nginx·WAS 설정과 데모 WAS 코드 |
 
-## 2. 설정값은 어디서 바꾸나
+## 2. 리소스 설정값 지정은 terraform.tfvars에서 커스터마이징
 
 **`terraform.tfvars.example`을 `terraform.tfvars`로 복사한 뒤, `terraform.tfvars`를 수정한다.** 설정은 공통, 네트워크, 접근 제어, 외부 ALB, 내부 ALB, WEB, WAS, RDS로 나뉘어 있고 각 값 아래에 한 줄 설명이 있다.
 
-| 바꾸고 싶은 것 | `terraform.tfvars`에서 수정할 값 |
+| 리소스 설정값 | `terraform.tfvars`에서 수정할 설정값 |
 | --- | --- |
 | 배포 계정과 리전 | `aws_account_id`, `aws_region` |
 | VPC, AZ별 서브넷, NAT 배치 | `network.vpc_cidr`, `network.subnets`, `network.nat_mode` |
@@ -38,7 +38,7 @@ WEB, WAS, RDS는 프라이빗 또는 격리 서브넷에 배치한다. WEB과 WA
 
 `variables.tf`는 입력값의 타입, 기본값, 검증 규칙을 정의한다. `main.tf`는 실제 입력값을 필요한 모듈과 부팅 스크립트에 전달한다. VPC ID, EC2 ID, ALB DNS처럼 AWS가 생성하는 값은 모듈 출력으로 연결된다.
 
-## 3. 한 값을 바꾸면 어디까지 적용되나
+## 3. 리소스 설정값 하나를 변경하면 관련된 리소스의 설정값이 모두 변경되도록 함.
 
 예를 들어 `terraform.tfvars`에서 **`was.service_port`를 `8080`에서 `8081`로 변경**하면, 루트 `main.tf`가 같은 값을 아래 세 곳에 전달한다.
 
@@ -48,7 +48,7 @@ WEB, WAS, RDS는 프라이빗 또는 격리 서브넷에 배치한다. WEB과 WA
 
 WEB이 내부 ALB에 접속하는 포트는 별도 설정인 `internal_alb.listener_port`로 관리한다. **리스너 포트는 ALB가 요청을 받는 포트이고, 타깃 포트는 ALB가 서버에 요청을 보내는 포트**다.
 
-| 한 번만 수정할 값 | 함께 적용되는 곳 |
+| 리소스 설정값 | 함께 적용되는 곳 |
 | --- | --- |
 | `public_alb.listener_port` | 외부 ALB 리스너, 접속 허용 포트, Terraform 출력 URL |
 | `internal_alb.listener_port` | 내부 ALB 리스너, Nginx 프록시 목적지, WEB에서 내부 ALB로 가는 보안 그룹 규칙 |
