@@ -60,17 +60,10 @@ security = {
 
 # ── 외부 ALB ──────────────────────────────────
 public_alb = {
-  listener_port = 80
-  # 실습 PC가 외부 ALB에 접속하는 포트.
-
-  listener_protocol = "HTTP"
-  # HTTP 또는 HTTPS. HTTPS를 쓰려면 ACM 인증서 ARN과 접속할 도메인이 필요.
-
-  certificate_arn = null
-  # 외부 ALB에서 HTTPS를 처리할 때 사용하는 ACM 인증서 ARN.
-
+  listener_port     = 443
+  listener_protocol = "HTTPS"
   health_check_path = "/health"
-  # 외부 ALB가 WEB 상태를 확인하는 경로. Nginx에도 같은 경로를 적용.
+  certificate_arn   = "arn:aws:acm:ap-northeast-2:123456789012:certificate/xxxx"
 }
 
 # ── 내부 ALB ──────────────────────────────────
