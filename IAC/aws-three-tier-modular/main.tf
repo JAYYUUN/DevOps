@@ -112,3 +112,12 @@ module "public_alb" {
 
   depends_on = [module.network]
 }
+
+module "waf" {
+  source = "./modules/waf"
+
+  count = var.waf.enabled ? 1 : 0
+
+  name         = "${var.project_name}-waf"
+  resource_arn = module.public_alb.arn
+}
