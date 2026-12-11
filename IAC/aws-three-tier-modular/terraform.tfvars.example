@@ -151,3 +151,10 @@ rds = {
 waf = {
   enabled = true
 }
+
+# ── route53 ─────────────────────────────
+domain_name = "example.com"
+record_name = "app.example.com"
+# domain 이름 : Route 53에 이미 존재하는 Hosted Zone 이름
+# record_name : 외부 ALB에 연결할 실제 서비스 도메인
+#존 도메인 자체를 ALB에 연결하고 싶다면 두 값을 동일하게 지정해도 된다.
