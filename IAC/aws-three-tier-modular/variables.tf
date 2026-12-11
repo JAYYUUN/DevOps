@@ -65,10 +65,11 @@ variable "security" {
 variable "public_alb" {
   type = object({
     listener_port     = number
-    listener_protocol = optional(string, "HTTP")
+    listener_protocol = string
+    health_check_path = string
     certificate_arn   = optional(string)
-    health_check_path = optional(string, "/health")
   })
+}
 
   validation {
     condition = (
