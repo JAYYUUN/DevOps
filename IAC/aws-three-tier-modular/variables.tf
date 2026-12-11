@@ -143,3 +143,11 @@ variable "rds" {
     error_message = "Use an alphanumeric database name starting with a letter."
   }
 }
+
+variable "waf" {
+  type = object({
+    enabled = optional(bool, false)
+  })
+
+  default = {}
+}
