@@ -146,3 +146,8 @@ rds = {
   final_snapshot_identifier = null
   # skip_final_snapshot이 false일 때 생성할 최종 스냅샷의 이름.
 }
+
+# ── waf ─────────────────────────────
+waf = {
+  enabled = true
+}
