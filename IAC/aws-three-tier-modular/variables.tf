@@ -151,3 +151,10 @@ variable "waf" {
 
   default = {}
 }
+
+variable "dns" {
+  type = object({
+    zone_name   = string
+    record_name = string
+  })
+}
