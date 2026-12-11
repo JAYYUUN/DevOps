@@ -228,7 +228,7 @@ module "was" {
 instance_type = var.was.instance_type
 ```
 
-- **오른쪽 `var.was.instance_type`**: 루트에서 참조하는 입력값이다. `terraform.tfvars`에서 지정한 `"t3.micro"`가 여기에 해당한다.
+- **오른쪽 `var.was.instance_type`**: 루트에서 참조하는 입력값이다. `terraform.tfvars`에서 지정한 was의 instance_type인 `"t3.micro"`가 여기에 해당한다.
 - **왼쪽 `instance_type`**: 호출되는 Compute 모듈에 값을 전달할 입력 이름이다.
 
 왼쪽의 입력 이름은 `modules/compute/variables.tf`에 선언되어 있어야 한다.
