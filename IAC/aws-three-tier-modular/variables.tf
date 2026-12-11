@@ -152,11 +152,14 @@ variable "waf" {
   default = {}
 }
 
-variable "dns" {
-  type = object({
-    zone_name   = string
-    record_name = string
-  })
+# 기존 Route 53 Hosted Zone의 도메인 이름
+variable "domain_name" {
+  type = string
+}
+
+# 외부 ALB에 연결할 서비스 도메인 이름
+variable "record_name" {
+  type = string
 }
 
 
