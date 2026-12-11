@@ -229,7 +229,7 @@ instance_type = var.was.instance_type
 ```
 
 - **오른쪽 `var.was.instance_type`**: 루트에서 참조하는 입력값이다. `terraform.tfvars`에서 지정한 was의 instance_type인 `"t3.micro"`가 여기에 해당한다.
-- **왼쪽 `instance_type`**: 호출되는 Compute 모듈에 값을 전달할 입력 이름이다.
+- **왼쪽 `instance_type`**: 호출되는 Compute 모듈(/module/Compute)에 값을 전달할 입력 이름이다.
 
 왼쪽의 입력 이름은 `modules/compute/variables.tf`에 선언되어 있어야 한다.
 
@@ -622,7 +622,11 @@ ami_id = var.was.ami_id == null ? data.aws_ssm_parameter.al2023[0].value : var.w
 
 사용자가 AMI ID를 지정했다면 해당 값을 사용하고, `null`이라면 AWS SSM Parameter Store에서 조회한 Amazon Linux 2023 AMI ID를 사용한다.
 
-`data.`는 Terraform에서 기존 리소스나 외부 데이터를 조회한 결과를 참조하는 문법이다.
+Terraform에서 `data` 블록(Data Source)은 새로운 리소스를 생성하지 않고 AWS에 이미 존재하는 리소스나 외부 정보를 조회하는 데 사용한다.
+
+조회할 대상은 `data` 블록에서 정의하며, 조회한 결과는 `data.데이터소스유형.선언이름.속성명` 형식으로 참조한다.
+
+따라서 `data.aws_ssm_parameter.al2023[0].value`는 `aws_ssm_parameter` 데이터 소스를 통해 조회한 `al2023`의 첫 번째 조회 결과에서 `value` 속성(AMI ID)을 가져오는 것이다.
 
 ### 8.2. 다른 모듈의 결과값으로 부팅 스크립트 구성
 
@@ -855,11 +859,34 @@ RDS (MySQL)
 
 모듈 내부에서 `count` 또는 `for_each` 등의 반복 생성 기능을 사용하면 하나의 모듈 호출로 여러 리소스를 생성할 수 있다.
 
+- `count`: 지정한 숫자만큼 리소스를 반복 생성한다.
+- `for_each`: Map 또는 Set의 각 항목을 기준으로 리소스를 반복 생성한다.
+
 ### 10.1. 동일한 사양의 서버를 여러 대 생성
 
-현재 프로젝트에서는 `instances_per_az`를 통해 AZ별 서버 생성 대수를 지정한다.
+현재 프로젝트에서는 `instances_per_az`를 통해 AZ별 서버 생성 대수를 지정하며, 인스턴스 사양과 디스크 용량은 모든 서버에 공통으로 적용한다.
+
+**① 루트 `variables.tf` — 입력 변수 선언**
 
 ```hcl
+# ./variables.tf
+
+variable "was" {
+  type = object({
+    instances_per_az     = optional(number, 1)
+    instance_type        = string
+    root_volume_size_gib = optional(number, 20)
+    service_port         = number
+    ami_id               = optional(string)
+  })
+}
+```
+
+**② 루트 `terraform.tfvars` — 실제 설정값 지정**
+
+```hcl
+# ./terraform.tfvars
+
 was = {
   instances_per_az     = 2
   instance_type        = "t3.micro"
@@ -869,30 +896,94 @@ was = {
 }
 ```
 
-루트 `main.tf`는 이 값을 Compute 모듈에 전달한다.
+Terraform은 변수 이름을 기준으로 `terraform.tfvars`의 값을 루트 입력 변수에 자동 할당한다.
+
+**③ 루트 `main.tf` — Compute 모듈에 값 전달**
 
 ```hcl
+# ./main.tf
+
 module "was" {
   source = "./modules/compute"
 
-  subnets_by_az    = module.network.subnet_ids.was
-  instances_per_az = var.was.instances_per_az
-  instance_type    = var.was.instance_type
+  subnets_by_az        = module.network.subnet_ids.was
+  instances_per_az     = var.was.instances_per_az
+  instance_type        = var.was.instance_type
+  root_volume_size_gib = var.was.root_volume_size_gib
 
   # 나머지 설정 생략
 }
 ```
 
-Compute 모듈 내부의 반복 생성 로직은 전달받은 AZ별 서브넷과 서버 대수를 조합하여 EC2를 생성한다.
+루트는 사용자가 지정한 서버 대수와 사양, Network 모듈에서 반환한 AZ별 서브넷 ID를 Compute 모듈에 전달한다.
+
+**④ Compute 모듈의 `variables.tf` — 전달받을 변수 선언**
+
+```hcl
+# ./modules/compute/variables.tf
+
+variable "subnets_by_az" {
+  type = map(string)
+}
+
+variable "instances_per_az" {
+  type = number
+}
+
+variable "instance_type" {
+  type = string
+}
+
+variable "root_volume_size_gib" {
+  type = number
+}
+```
+
+루트에서 `var.was.instances_per_az`로 참조하던 값은 Compute 모듈 내부에서 `var.instances_per_az`로 참조한다.
+
+**⑤ Compute 모듈의 `main.tf` — EC2 반복 생성**
+
+```hcl
+# ./modules/compute/main.tf
+# 반복 생성 원리를 설명하기 위한 예시
+
+locals {
+  instances = merge([
+    for az, subnet_id in var.subnets_by_az : {
+      for index in range(var.instances_per_az) :
+      "${az}-${index + 1}" => subnet_id
+    }
+  ]...)
+}
+
+resource "aws_instance" "this" {
+  for_each = local.instances
+
+  subnet_id     = each.value
+  instance_type = var.instance_type
+
+  root_block_device {
+    volume_size = var.root_volume_size_gib
+  }
+
+  # 나머지 설정 생략
+}
+```
+
+`locals`에서 AZ별 서브넷과 서버 생성 대수를 조합하여 생성할 서버 목록을 만들고, `for_each`를 통해 목록의 각 항목마다 EC2를 생성한다.
+
+인스턴스 사양과 디스크 용량은 공통 변수인 `var.instance_type`, `var.root_volume_size_gib`를 사용하므로 모든 서버에 동일하게 적용된다.
+
+**생성 결과**
 
 ```text
 ap-northeast-2a
- ├── WAS 1 : t3.micro
- └── WAS 2 : t3.micro
+ ├── WAS 1 : t3.micro / 20GiB
+ └── WAS 2 : t3.micro / 20GiB
 
 ap-northeast-2c
- ├── WAS 1 : t3.micro
- └── WAS 2 : t3.micro
+ ├── WAS 1 : t3.micro / 20GiB
+ └── WAS 2 : t3.micro / 20GiB
 ```
 
 | instances_per_az | AZ 수 | 전체 WAS 대수 |
@@ -901,9 +992,9 @@ ap-northeast-2c
 | 2 | 2 | 4대 |
 | 3 | 2 | 6대 |
 
-따라서 현재 구조에서는 루트 `main.tf`의 모듈 호출 코드를 추가하거나 수정하지 않고도 `terraform.tfvars`의 값만 변경하여 서버 대수를 조정할 수 있다.
+이처럼 모듈 내부에 반복 생성 로직이 구성되어 있으면 루트 `main.tf`를 수정하지 않고 `terraform.tfvars`의 `instances_per_az`만 변경하여 서버 대수를 조정할 수 있다.
 
-이는 Compute 모듈 내부에 이미 여러 리소스를 생성할 수 있는 반복 처리 로직이 구성되어 있기 때문이다.
+---
 
 ### 10.2. 서로 다른 사양의 서버를 여러 대 생성
 
@@ -911,30 +1002,85 @@ ap-northeast-2c
 
 서버마다 서로 다른 사양을 지정하려면 서버별 설정을 입력받을 수 있도록 변수 구조와 모듈 내부의 반복 생성 방식을 변경해야 한다.
 
-예를 들어 다음과 같은 형태로 입력 구조를 설계할 수 있다.
+**① 루트 `variables.tf` — 서버별 입력 변수 선언**
 
 ```hcl
+# ./variables.tf
+
+variable "was_instances" {
+  type = map(object({
+    az                   = string
+    instance_type        = string
+    root_volume_size_gib = number
+  }))
+}
+```
+
+`map(object(...))`는 서버 이름을 Key로 사용하고, 각 서버의 설정을 객체 형태로 관리할 수 있는 자료형이다.
+
+**② 루트 `terraform.tfvars` — 서버별 설정값 지정**
+
+```hcl
+# ./terraform.tfvars
+
 was_instances = {
   was-01 = {
-    az            = "ap-northeast-2a"
-    instance_type = "t3.micro"
-    volume_size   = 20
+    az                   = "ap-northeast-2a"
+    instance_type        = "t3.micro"
+    root_volume_size_gib = 20
   }
 
   was-02 = {
-    az            = "ap-northeast-2c"
-    instance_type = "t3.small"
-    volume_size   = 50
+    az                   = "ap-northeast-2c"
+    instance_type        = "t3.small"
+    root_volume_size_gib = 50
   }
 }
 ```
 
-이 경우 루트 `variables.tf`에서는 서버별 설정을 받을 수 있도록 `map(object(...))` 형태로 선언하고, 루트 `main.tf`에서 해당 설정을 모듈에 전달한다.
+기존 방식과 달리 서버마다 개별적인 설정값을 지정한다. Map에 정의한 항목의 개수가 곧 생성할 서버 대수가 된다.
 
-Compute 모듈은 전달받은 서버별 설정을 `for_each`로 순회하면서 각각의 사양을 적용하도록 구성할 수 있다.
+**③ 루트 `main.tf` — 서버별 설정 전체를 모듈에 전달**
 
 ```hcl
-# 변경된 모듈의 개념 예시
+# ./main.tf
+
+module "was" {
+  source = "./modules/compute"
+
+  instances     = var.was_instances
+  subnets_by_az = module.network.subnet_ids.was
+
+  # 나머지 설정 생략
+}
+```
+
+`instances = var.was_instances`를 통해 서버별 설정이 포함된 Map 전체를 Compute 모듈에 전달한다.
+
+**④ Compute 모듈의 `variables.tf` — 전달받을 변수 선언**
+
+```hcl
+# ./modules/compute/variables.tf
+
+variable "instances" {
+  type = map(object({
+    az                   = string
+    instance_type        = string
+    root_volume_size_gib = number
+  }))
+}
+
+variable "subnets_by_az" {
+  type = map(string)
+}
+```
+
+루트에서 `var.was_instances`로 참조하던 서버별 설정을 Compute 모듈 내부에서는 `var.instances`로 참조한다.
+
+**⑤ Compute 모듈의 `main.tf` — 서버별 사양을 적용하여 반복 생성**
+
+```hcl
+# ./modules/compute/main.tf
 
 resource "aws_instance" "this" {
   for_each = var.instances
@@ -943,18 +1089,82 @@ resource "aws_instance" "this" {
   subnet_id     = var.subnets_by_az[each.value.az]
 
   root_block_device {
-    volume_size = each.value.volume_size
+    volume_size = each.value.root_volume_size_gib
+  }
+
+  tags = {
+    Name = each.key
   }
 
   # 나머지 설정 생략
 }
 ```
 
-이러한 구조를 미리 만들어 놓으면 이후에는 `terraform.tfvars`에 서버별 설정을 추가하거나 수정하는 것만으로 서로 다른 사양의 서버를 관리할 수 있다.
+`for_each = var.instances`는 전달받은 서버별 설정 Map의 각 항목을 기준으로 EC2를 생성한다.
 
-단, 현재 프로젝트에는 단일 사양과 AZ별 대수를 지정하는 구조가 적용되어 있으므로, 위 설정을 그대로 추가한다고 동작하는 것은 아니다. 먼저 변수 선언과 모듈 입력 및 리소스 생성 로직을 변경해야 한다.
+- `each.key`: 현재 생성하는 서버의 이름
+- `each.value`: 현재 생성하는 서버의 전체 설정
+- `each.value.instance_type`: 현재 서버의 인스턴스 사양
+- `each.value.az`: 현재 서버가 배치될 AZ
+
+공통 변수인 `var.instance_type`을 사용하는 기존 방식과 달리 `each.value.instance_type`을 사용하므로 서버마다 서로 다른 사양을 적용할 수 있다.
+
+**생성 결과**
+
+| 서버 이름 | AZ | 인스턴스 사양 | 디스크 |
+| --- | --- | --- | --- |
+| was-01 | ap-northeast-2a | t3.micro | 20GiB |
+| was-02 | ap-northeast-2c | t3.small | 50GiB |
+
+이러한 구조를 미리 구성해 놓으면 이후에는 `terraform.tfvars`에 서버별 설정을 추가하거나 수정하는 것만으로 여러 서버를 관리할 수 있다.
+
+단, 위 코드는 기존 모듈을 변경하는 경우의 예시다. 현재 프로젝트에 그대로 적용하려면 루트와 Compute 모듈의 변수 선언 및 생성 로직을 변경하고, 같은 모듈을 사용하는 WEB 구성의 호환성도 확인해야 한다.
 
 ---
+
+### 10.3. 생성된 여러 서버의 ID 반환
+
+두 방식 모두 Compute 모듈의 `outputs.tf`에서 생성된 EC2 ID 전체를 반환할 수 있다.
+
+```hcl
+# ./modules/compute/outputs.tf
+
+output "instance_ids" {
+  value = [for instance in aws_instance.this : instance.id]
+}
+```
+
+루트 `main.tf`에서는 반환된 EC2 ID 목록을 내부 ALB 모듈에 전달한다.
+
+```hcl
+# ./main.tf
+
+module "internal_alb" {
+  source = "./modules/alb"
+
+  target_ids = module.was.instance_ids
+
+  # 나머지 설정 생략
+}
+```
+
+따라서 서버 대수가 증가하더라도 생성된 서버의 ID를 ALB 모듈에 전달하여 타깃 그룹에 등록할 수 있다.
+
+### 10.4. 두 방식의 차이
+
+| 구분 | 동일한 사양 | 서로 다른 사양 |
+| --- | --- | --- |
+| 입력 변수 구조 | `object(...)` | `map(object(...))` |
+| 서버 대수 결정 | AZ 수 × instances_per_az | Map의 항목 수 |
+| 반복 생성 기준 | AZ별 서버 목록 | 서버별 설정 Map |
+| 사양 참조 | `var.instance_type` | `each.value.instance_type` |
+| 서버 추가 | 생성 대수 증가 | 서버 설정 항목 추가 |
+
+두 방식 모두 루트 `main.tf`에서 모듈을 한 번만 호출하여 여러 대의 서버를 생성한다.
+
+핵심은 **루트 `variables.tf`에서 어떤 형태의 값을 입력받고, 루트 `main.tf`에서 해당 값을 모듈에 전달하며, 모듈 내부에서 전달받은 값을 어떻게 반복 처리하도록 설계했는가**에 있다.
+
+이러한 구조가 미리 구성되어 있어야 `terraform.tfvars`의 설정값만 변경하여 여러 리소스를 생성하고 관리할 수 있다.
 
 ## 11. 설정을 변경할 때 어느 파일을 수정해야 하는가?
 
