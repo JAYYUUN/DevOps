@@ -1,6 +1,8 @@
 # AWS 3-Tier Terraform 모듈 구조와 값의 흐름
+
 ## 목차
 
+- [빠른 배포 및 검증](#빠른-배포-및-검증)
 - [1. 모듈이란 무엇이며, 왜 사용하는가?](#1-모듈이란-무엇이며-왜-사용하는가)
 - [2. 루트와 하위 모듈의 구조](#2-루트와-하위-모듈의-구조)
 - [3. terraform.tfvars와 variables.tf는 어떻게 연결되는가?](#3-terraformtfvars와-variablestf는-어떻게-연결되는가)
@@ -48,6 +50,19 @@
 
 ---
 
+## 빠른 배포 및 검증
+
+Terraform 1.8 이상과 AWS 자격 증명을 준비한다. Windows에서 처음 설정한다면 [AWS Terraform 환경 설정](../AWS-Terraform%20환경%20세팅/README.md)을 참고한다.
+
+1. 이 디렉터리에서 `terraform.tfvars.example`을 `terraform.tfvars`로 복사한다. AWS 계정 ID와 리전·AZ, 접속을 허용할 공인 IPv4 CIDR, 기존 Route 53 Public Hosted Zone의 이름(`domain_name`)과 생성할 레코드 이름(`record_name`)을 실제 값으로 바꾼다. HTTPS를 사용하려면 ALB와 같은 리전에서 서비스 도메인을 포함하는 ACM 인증서의 ARN을 지정한다.
+2. `terraform init` → `terraform validate` → `terraform plan` 순서로 실행한다. 생성·변경될 리소스를 확인한 뒤 `terraform apply`를 실행한다.
+3. 배포 후 `terraform output -raw web_url`로 표시된 주소에 접속해 WEB 응답을 확인한다. PowerShell에서 아래 명령을 실행해 HTTP 200과 응답 본문의 `"db": "ok"`를 확인한다. 이 요청은 WEB에서 WAS를 거쳐 RDS까지 연결되는지 확인한다.
+
+   ```powershell
+   curl.exe -i (terraform output -raw api_url)
+   ```
+
+---
 
 ## 1. 모듈이란 무엇이며, 왜 사용하는가?
 
@@ -958,7 +973,9 @@ module.web.instance_ids
 
 내부 ALB를 생성할 때 사용했던 것과 동일한 ALB 모듈을 호출하지만 외부 접근이 가능하도록 설정하고 WEB 인스턴스를 타깃으로 등록한다.
 
-마지막으로 루트의 `outputs.tf`는 외부 ALB의 DNS 주소와 리스너 포트 등을 조합하여 사용자가 접속할 `web_url`과 `api_url`을 출력한다.
+루트의 `route53.tf`는 기존 Public Hosted Zone에 외부 ALB를 가리키는 Alias 레코드를 생성한다. `outputs.tf`는 이 레코드의 서비스 도메인, 리스너 프로토콜 및 포트로 `web_url`과 `api_url`을 구성한다. HTTP 80과 HTTPS 443은 URL에서 생략하며, ALB 기본 DNS는 `public_alb_dns`로 출력한다.
+
+`waf.enabled`가 `true`이면 WAF 모듈은 외부 ALB의 ARN을 받아 Web ACL을 연결한다.
 
 ### 9.8. 전체 모듈의 값 전달 관계
 
@@ -996,11 +1013,9 @@ Root main.tf
         │
         └── 외부 ALB 모듈
               ├── WEB Instance ID 입력
-              └── 외부 ALB DNS 반환
-                        │
-                        ▼
-                Root outputs.tf
-                web_url, api_url 출력
+              ├── DNS 및 Zone ID → Route 53 Alias → web_url, api_url
+              ├── DNS → public_alb_dns
+              └── ARN → WAF Web ACL 연결 (활성화된 경우)
 ```
 
 위 구조는 모듈 간 주요 값의 전달 관계를 나타낸 것이며, 실제 리소스 생성은 Terraform이 분석한 의존성에 따라 진행된다.

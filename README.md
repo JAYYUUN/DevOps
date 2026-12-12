@@ -20,6 +20,11 @@
 
 각 시스템의 아키텍처 설계, 구축 절차, 주요 설정 및 초기 동작 검증 과정을 중심으로 기록한다.
 
+### AWS 인프라 구축
+
+- [Windows에서 AWS Terraform 시작하기](./IAC/AWS-Terraform%20환경%20세팅/README.md) — Terraform·AWS CLI 설치, AWS 프로필 설정, 연결 확인
+- [AWS 3-Tier Terraform 실습](./IAC/aws-three-tier-modular/README.md) — 외부 ALB, WEB, 내부 ALB, WAS, RDS 구성과 모듈 간 설정값 전달 흐름
+
 ## 2. [운영 (Operations)](./운영/README.md)
 
 구축 및 배포된 시스템이 안정적으로 동작할 수 있도록 상태를 점검하고 관리하는 과정을 정리한다.
