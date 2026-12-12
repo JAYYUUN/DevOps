@@ -7,3 +7,8 @@ output "dns_name" {
 output "zone_id" {
   value = aws_lb.this.zone_id
 }
+
+# WAF 연결에 사용할 ALB ARN 반환
+output "arn" {
+  value = aws_lb.this.arn
+}

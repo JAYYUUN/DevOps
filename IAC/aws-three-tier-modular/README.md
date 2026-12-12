@@ -1301,17 +1301,17 @@ resource "aws_instance" "this" {
 
 ### 10.3. 생성된 여러 서버의 ID 반환
 
-두 방식 모두 Compute 모듈의 `outputs.tf`에서 생성된 EC2 ID 전체를 반환할 수 있다.
+두 방식 모두 Compute 모듈의 `outputs.tf`에서 인스턴스 이름을 키로, EC2 ID를 값으로 하는 맵을 반환할 수 있다.
 
 ```hcl
 # ./modules/compute/outputs.tf
 
 output "instance_ids" {
-  value = [for instance in aws_instance.this : instance.id]
+  value = { for name, instance in aws_instance.this : name => instance.id }
 }
 ```
 
-루트 `main.tf`에서는 반환된 EC2 ID 목록을 내부 ALB 모듈에 전달한다.
+루트 `main.tf`에서는 반환된 EC2 ID 맵을 내부 ALB 모듈에 전달한다.
 
 ```hcl
 # ./main.tf

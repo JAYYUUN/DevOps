@@ -71,7 +71,7 @@ resource "aws_security_group" "tier" {
 # 지정된 클라이언트 IP 대역에서 외부 ALB로 접근할 수 있도록 인바운드 허용
 resource "aws_vpc_security_group_ingress_rule" "client" {
   for_each          = var.public_alb_client_cidrs
-  security_group_id = aws_security_group.tier.public_alb.id
+  security_group_id = aws_security_group.tier["public_alb"].id
   cidr_ipv4         = each.value
   ip_protocol       = "tcp"
   from_port         = var.ports.public_alb
@@ -87,7 +87,7 @@ resource "aws_vpc_security_group_ingress_rule" "client" {
   # ip_protocol : 허용할 프로토콜
   # from_port / to_port : 허용할 포트 범위
   #
-  # aws_security_group.tier.public_alb.id
+  # aws_security_group.tier["public_alb"].id
   # Public ALB용 Security Group의 ID 참조
   #
   # 예시:
