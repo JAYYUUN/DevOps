@@ -13,6 +13,11 @@ resource "aws_db_instance" "this" {
   engine_version    = var.settings.engine_version
   instance_class    = var.settings.instance_class
 
+  # RDS가 선택한 MySQL 로그를 직접 CloudWatch Logs로 전송한다.
+  enabled_cloudwatch_logs_exports = var.settings.cloudwatch_log_exports
+  parameter_group_name            = local.parameter_group_name
+  option_group_name               = local.option_group_name
+
   # 초기 데이터베이스 이름, 관리자 계정 및 접속 포트 설정
   db_name  = var.settings.db_name
   username = var.settings.username

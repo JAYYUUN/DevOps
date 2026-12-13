@@ -137,6 +137,9 @@ rds = {
   backup_retention_days = 1
   # RDS 자동 백업 보존 일수.
 
+  cloudwatch_log_exports = ["error", "general", "audit"]
+  # CloudWatch에 내보낼 MySQL 오류, 일반 쿼리, 감사 로그. []를 설정하면 내보내기를 끔.
+
   deletion_protection = false
   # true면 RDS 삭제를 AWS에서 차단.
 

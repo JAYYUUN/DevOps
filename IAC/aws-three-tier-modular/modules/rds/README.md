@@ -17,6 +17,7 @@ RDS 모듈은 AWS 3-Tier 아키텍처에서 데이터베이스 계층을 구성�
 - 스토리지 암호화
 - Multi-AZ 고가용성 구성
 - 자동 백업 및 삭제 보호 설정
+- 선택한 MySQL 로그를 CloudWatch Logs로 전송
 
 ---
 
@@ -25,6 +26,7 @@ RDS 모듈은 AWS 3-Tier 아키텍처에서 데이터베이스 계층을 구성�
 ```text
 modules/rds/
 ├── main.tf        # RDS 및 DB Subnet Group 생성
+├── logging.tf     # 일반 로그 파라미터 그룹과 감사 로그 옵션 그룹
 ├── variables.tf   # 외부에서 전달받을 설정값 정의
 ├── outputs.tf     # 생성된 RDS 정보 반환
 └── README.md
@@ -82,6 +84,7 @@ rds = {
   allocated_storage_gib     = 20
   multi_az                  = false
   backup_retention_days     = 7
+  cloudwatch_log_exports    = ["error", "general", "audit"]
   deletion_protection       = false
   skip_final_snapshot       = true
   final_snapshot_identifier = null
@@ -98,9 +101,24 @@ rds = {
 | `allocated_storage_gib` | 스토리지 용량(GiB) |
 | `multi_az` | Multi-AZ 활성화 여부 |
 | `backup_retention_days` | 자동 백업 보관 기간 |
+| `cloudwatch_log_exports` | CloudWatch에 전송할 MySQL 로그 유형. 생략하거나 `[]`를 지정하면 내보내기가 비활성화된다. |
 | `deletion_protection` | RDS 삭제 보호 여부 |
 | `skip_final_snapshot` | 삭제 시 최종 스냅샷 생략 여부 |
 | `final_snapshot_identifier` | 최종 스냅샷 이름 |
+
+### 4.2. RDS 로그를 CloudWatch로 전송
+
+`cloudwatch_log_exports = ["error", "general", "audit"]`을 지정하면 RDS가 로그를 직접 전송한다. WEB·WAS의 CloudWatch Agent 설정과 별도로 RDS의 [`logging.tf`](./logging.tf)에서 로그별 조건을 설정한다.
+
+| 로그 유형 | 확인할 내용 | Terraform이 적용하는 설정 |
+| --- | --- | --- |
+| `error` | MySQL 기동·종료와 엔진 오류 | 기존 MySQL 오류 로그를 CloudWatch로 내보내도록 지정 |
+| `general` | DB 연결과 실행한 SQL 문 | 파라미터 그룹에서 `general_log = 1`, `log_output = FILE` 설정 |
+| `audit` | 접속 성공·실패와 스키마·권한 변경 | 옵션 그룹에 `MARIADB_AUDIT_PLUGIN`을 붙이고 `CONNECT,QUERY_DDL,QUERY_DCL` 선택 |
+
+실습 배포 후 `/api`를 호출하면 WAS가 실행한 `SELECT 1`을 `general` 로그에서 확인할 수 있다. 로그 유형별 그룹 이름은 `/aws/rds/instance/<DB 식별자>/<로그 유형>`이다. 콘솔에서 **CloudWatch → 로그 그룹**으로 이동해 DB 식별자로 찾는다. [RDS MySQL 로그 내보내기](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.MySQLDB.PublishtoCloudWatchLogs.html) · [MySQL 감사 플러그인](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.MySQL.Options.AuditPlugin.html)
+
+`general`은 SQL 문을 기록한다. 별도 보존 정책을 적용하기 전에는 RDS가 자동 생성한 그룹의 로그가 무기한 보관된다. RDS를 삭제한 뒤에도 해당 로그 그룹의 보존 기간과 삭제는 CloudWatch에서 관리한다. 기존 DB에 파라미터 그룹을 처음 연결할 때는 적용을 완료하기 위해 재부팅이 필요할 수 있다. [CloudWatch Logs 보존 기간](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html)
 
 ---
 

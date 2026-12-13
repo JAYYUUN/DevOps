@@ -367,6 +367,9 @@ variable "rds" {
     # RDS 자동 백업 보관 기간(일)
     backup_retention_days = optional(number, 1)
 
+    # CloudWatch Logs에 내보낼 RDS MySQL 로그 유형. error, general, audit 중 선택한다.
+    cloudwatch_log_exports = optional(set(string), [])
+
     # RDS 인스턴스 삭제 방지 기능 활성화 여부
     deletion_protection = optional(bool, false)
 
