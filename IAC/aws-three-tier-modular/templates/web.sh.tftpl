@@ -1,20 +1,29 @@
 #!/bin/bash
 set -euo pipefail
 
+# 부팅 로그를 수집할 수 있도록 Nginx 설치 전에 Agent를 구성한다.
+${cloudwatch_setup}
+
 dnf install -y nginx
 
+# WEB 요청·오류 로그의 경로와 내부 ALB 프록시를 설정한다.
 cat > /etc/nginx/nginx.conf <<'NGINX'
 worker_processes auto;
+error_log /var/log/nginx/error.log warn;
 events { worker_connections 1024; }
 
 http {
+    access_log /var/log/nginx/access.log;
+
     server {
         listen ${listen_port} default_server;
 
+        # 외부 ALB는 WEB의 상태를 이 경로에서 확인한다.
         location = ${health_path} {
             return 200 "ok\n";
         }
 
+        # API 요청은 VPC DNS로 내부 ALB를 조회해 WAS로 전달한다.
         location = /api {
             resolver 169.254.169.253 valid=30s ipv6=off;
             set $was_alb "${upstream_host}:${upstream_port}";
@@ -36,5 +45,6 @@ http {
 }
 NGINX
 
+# 설정을 검증한 뒤 Nginx를 시작하고 재부팅 시 자동 실행한다.
 nginx -t
 systemctl enable --now nginx

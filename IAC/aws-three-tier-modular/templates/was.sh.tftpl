@@ -1,15 +1,22 @@
 #!/bin/bash
 set -euo pipefail
 
-dnf install -y mariadb105
+# WAS 의존성을 설치하기 전에 CloudWatch 수집을 시작한다.
+${cloudwatch_setup}
+
+# RDS 접속용 클라이언트와 서버 인증서를 검증할 CA 번들을 준비한다.
+dnf install -y mariadb105 logrotate
 install -d -m 0755 /opt/three-tier
 curl --fail --silent --show-error --retry 3 \
   https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
   -o /opt/three-tier/rds-ca.pem
 
+# Terraform이 읽은 Python 소스를 WAS의 실행 경로에 배치한다.
 cat > /opt/three-tier/app.py <<'PYTHON'
-${app}PYTHON
+${app}
+PYTHON
 
+# 동적 사용자로 앱을 실행하고 표준 출력과 오류를 Agent가 수집하는 파일에 기록한다.
 cat > /etc/systemd/system/three-tier-was.service <<'SYSTEMD'
 [Unit]
 Description=Three-tier lab WAS
@@ -18,6 +25,14 @@ After=network-online.target
 
 [Service]
 DynamicUser=yes
+RuntimeDirectory=three-tier-was
+RuntimeDirectoryMode=0700
+# AWS CLI가 동적 사용자로 실행될 때 사용할 쓰기 가능한 홈이다.
+Environment=HOME=/run/three-tier-was
+LogsDirectory=three-tier-was
+LogsDirectoryMode=0750
+StandardOutput=journal
+StandardError=journal
 Environment=AWS_DEFAULT_REGION=${region}
 Environment=LISTEN_PORT=${listen_port}
 Environment=HEALTH_PATH=${health_path}
@@ -25,7 +40,8 @@ Environment=DB_HOST=${db_host}
 Environment=DB_PORT=${db_port}
 Environment=DB_NAME=${db_name}
 Environment=DB_SECRET_ARN=${secret_arn}
-ExecStart=/usr/bin/python3 /opt/three-tier/app.py
+# systemd가 로그 디렉터리를 만든 후 앱 프로세스의 출력과 오류를 파일에 기록한다.
+ExecStart=/bin/bash -c 'exec /usr/bin/python3 /opt/three-tier/app.py >> /var/log/three-tier-was/app.log 2>&1'
 Restart=on-failure
 PrivateTmp=yes
 
@@ -33,5 +49,20 @@ PrivateTmp=yes
 WantedBy=multi-user.target
 SYSTEMD
 
+# 서비스의 열린 파일을 유지하면서 지난 로그의 로컬 보관량을 제한한다.
+cat > /etc/logrotate.d/three-tier-was <<'LOGROTATE'
+/var/log/three-tier-was/app.log {
+    daily
+    rotate 7
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}
+LOGROTATE
+
+# 새 systemd 설정을 읽고 WAS와 로그 순환 타이머를 시작한다.
 systemctl daemon-reload
 systemctl enable --now three-tier-was
+systemctl enable --now logrotate.timer

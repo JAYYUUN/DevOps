@@ -48,17 +48,18 @@ module "was" {
   root_volume_size_gib = var.was.root_volume_size_gib
   iam_instance_profile = aws_iam_instance_profile.was.name
   user_data = templatefile("${path.module}/templates/was.sh.tftpl", {
-    region      = var.aws_region
-    listen_port = var.was.service_port
-    health_path = var.internal_alb.health_check_path
-    db_host     = module.rds.host
-    db_port     = var.rds.port
-    db_name     = var.rds.db_name
-    secret_arn  = module.rds.secret_arn
-    app         = file("${path.module}/templates/app.py")
+    region           = var.aws_region
+    listen_port      = var.was.service_port
+    health_path      = var.internal_alb.health_check_path
+    db_host          = module.rds.host
+    db_port          = var.rds.port
+    db_name          = var.rds.db_name
+    secret_arn       = module.rds.secret_arn
+    app              = file("${path.module}/templates/app.py")
+    cloudwatch_setup = local.cloudwatch_setup.was
   })
 
-  depends_on = [module.network, module.security, aws_iam_role_policy.was_secret]
+  depends_on = [module.network, module.security, aws_iam_role_policy.was_secret, aws_iam_role_policy_attachment.cloudwatch["was"]]
 }
 
 module "internal_alb" {
@@ -85,14 +86,16 @@ module "web" {
   instance_type        = var.web.instance_type
   instances_per_az     = var.web.instances_per_az
   root_volume_size_gib = var.web.root_volume_size_gib
+  iam_instance_profile = aws_iam_instance_profile.web.name
   user_data = templatefile("${path.module}/templates/web.sh.tftpl", {
-    listen_port   = var.web.service_port
-    health_path   = var.public_alb.health_check_path
-    upstream_host = module.internal_alb.dns_name
-    upstream_port = var.internal_alb.listener_port
+    listen_port      = var.web.service_port
+    health_path      = var.public_alb.health_check_path
+    upstream_host    = module.internal_alb.dns_name
+    upstream_port    = var.internal_alb.listener_port
+    cloudwatch_setup = local.cloudwatch_setup.web
   })
 
-  depends_on = [module.network, module.security]
+  depends_on = [module.network, module.security, aws_iam_role_policy_attachment.cloudwatch["web"]]
 }
 
 module "public_alb" {
