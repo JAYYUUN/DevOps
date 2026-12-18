@@ -1,4 +1,4 @@
-# AWS EKS DevOps 실습
+# AWS EKS DevOps 
 
 서울 리전의 두 가용 영역에 EKS와 RDS MySQL을 구축하는 Terraform 프로젝트다. 관리자는 Systems Manager Session Manager로 Private App 서브넷의 EC2에 접속해 `kubectl`을 실행한다.
 
