@@ -120,14 +120,31 @@ kubectl wait --for=condition=Available -n argocd deployment --all --timeout=300s
 kubectl rollout status -n argocd statefulset/argocd-application-controller --timeout=300s
 ```
 
+### 3-3. Application 적용과 설정 확인
+
 첫 이미지가 발행된 뒤 [Application 매니페스트](./argocd/application.yaml)를 적용한다. Argo CD가 `main`의 `manifests/app/`을 감시하고 `eks-devops` 네임스페이스에 자동으로 동기화한다. [Argo CD 자동 동기화](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
 
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/JAYYUUN/DevOps/main/IAC/aws-eks-devops/cicd/argocd/application.yaml
+kubectl get application sample-app -n argocd -o yaml
+```
+
+두 번째 명령은 **EKS에 실제로 등록된 Application 설정**을 보여준다. 출력에서 아래 값을 확인한다.
+
+| 확인할 항목 | 예상 값 |
+| --- | --- |
+| `spec.source` | `repoURL`은 `https://github.com/JAYYUUN/DevOps.git`, `targetRevision`은 `main`, `path`는 `IAC/aws-eks-devops/manifests/app` |
+| `spec.destination` | `server`는 현재 클러스터의 API 주소인 `https://kubernetes.default.svc`, `namespace`는 `eks-devops` |
+| `spec.syncPolicy.automated` | `prune: true`와 `selfHeal: true`. `enabled: false`가 있으면 자동 동기화가 꺼진 상태다. |
+| `status.sync.revision` | Argo CD가 읽어서 EKS 상태와 비교한 Git 커밋 SHA |
+
+### 3-4. 동기화와 앱 실행 확인
+
+```bash
 kubectl get application sample-app -n argocd --watch
 ```
 
-`Synced`와 `Healthy`를 확인한 후 `Ctrl+C`로 조회를 끝내고 Pod 상태를 확인한다.
+`Synced`는 Git의 매니페스트가 EKS에 반영됐다는 뜻이고, `Healthy`는 배포된 리소스가 정상 상태라는 뜻이다. 둘 다 확인한 후 `Ctrl+C`로 조회를 끝내고 Pod 상태를 확인한다.
 
 ```bash
 kubectl get pods -n eks-devops
