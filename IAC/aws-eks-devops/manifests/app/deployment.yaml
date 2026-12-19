@@ -15,7 +15,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: sample-app
-          image: sample-app:bootstrap
+          image: 676155615187.dkr.ecr.ap-northeast-2.amazonaws.com/eks-devops/sample-app@sha256:2cb909a7ce571d2b3558547c6915b32eda0913e07ad622b642ffb93e6250761f
           env:
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"
