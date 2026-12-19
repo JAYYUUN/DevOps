@@ -1,5 +1,5 @@
 locals {
-  mysql_major_version = regex("^[0-9]+\\.[0-9]+", var.settings.engine_version)
+  mysql_version = var.engine == "mysql" ? regex("^[0-9]+[.][0-9]+", var.settings.engine_version) : null
 }
 
 resource "aws_db_subnet_group" "this" {
@@ -9,13 +9,13 @@ resource "aws_db_subnet_group" "this" {
 
 resource "aws_db_instance" "this" {
   identifier_prefix = "${var.name}-"
-  engine            = "mysql"
+  engine            = var.engine
   engine_version    = var.settings.engine_version
   instance_class    = var.settings.instance_class
 
   enabled_cloudwatch_logs_exports = []
-  parameter_group_name            = "default.mysql${local.mysql_major_version}"
-  option_group_name               = "default:mysql-${replace(local.mysql_major_version, ".", "-")}"
+  parameter_group_name            = var.engine == "mysql" ? "default.mysql${local.mysql_version}" : null
+  option_group_name               = var.engine == "mysql" ? "default:mysql-${replace(local.mysql_version, ".", "-")}" : null
 
   db_name                     = var.settings.db_name
   username                    = var.settings.username

@@ -20,7 +20,7 @@ terraform/
     ├── eks/                  # EKS, 워커 노드 그룹, IAM
     ├── security/             # 보안 그룹과 접근 규칙
     ├── management/           # SSM 관리용 EC2, IAM, kubectl 설치
-    └── rds/                  # MySQL, DB 서브넷 그룹, 암호화와 백업
+    └── rds/                  # RDS 엔진, DB 서브넷 그룹, 암호화와 백업
 ```
 
 ### 루트 main.tf에 resource와 data가 있는 이유
@@ -35,7 +35,7 @@ terraform/
 | --- | --- | --- |
 | EKS 클러스터 | AWS EKS | 관리용 EC2에서 EKS Private API로 오는 TCP 443을 허용한다. |
 | 관리용 EC2 | Security 모듈 | SSM 등으로 나가는 HTTPS 통신을 허용한다. |
-| RDS | Security 모듈 | EKS 워커에서 RDS의 MySQL 포트로 오는 연결을 허용한다. |
+| RDS | Security 모듈 | EKS 워커에서 RDS의 DB 포트로 오는 연결을 허용한다. |
 
 [moved.tf](../moved.tf)는 기존 Terraform 상태에 있는 보안 그룹과 규칙의 주소를 `module.security`로 이전한다. [Terraform 리소스 주소 이전](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring)
 
@@ -67,7 +67,7 @@ module "eks" {
 
 ### 모듈이 만든 값은 어디에 다시 쓰나
 
-루트는 각 모듈의 출력값을 관리용 EC2, RDS, 접근 권한 설정에도 사용한다. 예를 들어 [RDS 모듈](../modules/rds/)에는 Network 모듈에서 받은 DB 서브넷 ID 두 개와 Security 모듈의 RDS 보안 그룹 ID를 함께 넘긴다. RDS 모듈은 두 서브넷을 DB 서브넷 그룹에 묶고, 해당 보안 그룹을 MySQL 인스턴스에 연결한다.
+루트는 각 모듈의 출력값을 관리용 EC2, RDS, 접근 권한 설정에도 사용한다. 예를 들어 [RDS 모듈](../modules/rds/)에는 Network 모듈에서 받은 DB 서브넷 ID 두 개와 Security 모듈의 RDS 보안 그룹 ID를 함께 넘긴다. RDS 모듈은 두 서브넷을 DB 서브넷 그룹에 묶고, 해당 보안 그룹을 PostgreSQL 인스턴스에 연결한다.
 
 관리용 EC2의 부팅 이미지는 루트 `main.tf`가 정한다. `terraform.tfvars`의 `management_settings.ami_id`를 지정했으면 그 값을 쓰고, 생략했으면 EC2 이미지 목록에서 현재 리전의 AWS 공식 Amazon Linux 2023 Standard x86_64 AMI를 고른다. 루트는 선택된 ID를 `management` 모듈에 넘긴다.
 

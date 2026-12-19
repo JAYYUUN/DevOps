@@ -10,6 +10,6 @@ variable "cluster_security_group_id" {
   type = string
 }
 
-variable "mysql_port" {
+variable "db_port" {
   type = number
 }

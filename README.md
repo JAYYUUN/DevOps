@@ -24,8 +24,8 @@
 
 - [Windows에서 AWS Terraform 시작하기](./IAC/AWS-Terraform%20환경%20세팅/README.md) — Terraform·AWS CLI 설치, AWS 프로필 설정, 연결 확인
 - [AWS 3-Tier Terraform 실습](./IAC/aws-three-tier-modular/README.md) — 외부 ALB, WEB, 내부 ALB, WAS, RDS 구성과 모듈 간 설정값 전달 흐름
-- [AWS EKS DevOps Terraform 실습](./IAC/aws-eks-devops/README.md) — 2개 AZ, EKS Private API, SSM 관리용 EC2, RDS MySQL, ECR
-- [EKS CI/CD 환경 준비](./IAC/aws-eks-devops/cicd/cicd-setup.md) — GitHub Actions로 ECR에 이미지 발행, Argo CD로 EKS에 자동 배포
+- [AWS EKS DevOps Terraform 실습](./IAC/aws-eks-devops/README.md) — 2개 AZ, EKS Private API, SSM 관리용 EC2, RDS PostgreSQL, ECR
+- [EKS CI/CD 환경 준비](https://github.com/JAYYUUN/microservice-shop/blob/main/cicd/cicd-setup.md) — GitHub Actions로 ECR에 이미지 발행, Argo CD로 EKS에 자동 배포
 - [EKS 컴퓨팅 옵션 비교](./IAC/aws-eks-devops/terraform/docs/eks-compute-options.md) — 4가지 워커 운영 방식과 Auto Mode·Managed Node Group의 비용 및 운영 차이
 
 ## 2. [운영 (Operations)](./운영/README.md)

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Public | NAT Gateway | AZ별 NAT 옵션을 켜면 두 번째 NAT Gateway |
 | Private App | EKS 워커 1대, SSM 관리용 EC2 1대 | EKS 워커 1대 |
-| 격리 DB | RDS MySQL Primary의 예시 위치 | Multi-AZ 옵션을 켜면 다른 AZ에 Standby 배치 |
+| 격리 DB | RDS PostgreSQL Primary의 예시 위치 | Multi-AZ Standby의 예시 위치 |
 
 EKS control plane은 AWS가 관리한다. Terraform에는 두 App 서브넷을 클러스터의 VPC 설정으로 전달하고, Kubernetes API는 Private 엔드포인트로 제공한다. 각 App 서브넷에는 관리형 노드 그룹 하나를 연결한다. [EKS API 엔드포인트](https://docs.aws.amazon.com/eks/latest/userguide/cluster-endpoint.html)
 
@@ -26,13 +26,13 @@ EKS control plane은 AWS가 관리한다. Terraform에는 두 App 서브넷을 �
 ## 서비스 사용자 접근
 
 ```text
-서비스 사용자 → 공개 ALB → EKS의 API Pod → RDS MySQL
-                               AZ A / AZ C      TCP 3306 (기본값)
+서비스 사용자 → 공개 ALB → EKS의 API Pod → RDS PostgreSQL
+                               AZ A / AZ C      TCP 5432 (기본값)
 ```
 
 공개 ALB와 API Pod는 **앱 배포 단계**의 리소스다. AWS Load Balancer Controller가 Ingress를 보고 두 Public 서브넷을 사용하는 ALB를 생성하도록 구성할 예정이다. Terraform은 Public 서브넷에 공개 로드밸런서 탐색 태그를 설정하고, 앱 이미지를 저장할 ECR 리포지토리를 만든다. [AWS Load Balancer Controller 서브넷 탐색](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.13/deploy/subnet_discovery/)
 
-각 AZ의 Pod는 같은 RDS 엔드포인트를 사용한다. RDS 보안 그룹은 EKS 워커에 연결된 클러스터 보안 그룹에서 들어오는 MySQL 연결을 허용한다. RDS의 수신 포트와 보안 그룹의 허용 포트는 모두 `rds_settings.port`에서 설정한다. DB 서브넷에는 인터넷 기본 경로가 없고, RDS는 관리자 비밀번호를 Secrets Manager에서 관리한다.
+각 AZ의 Pod는 같은 RDS 엔드포인트를 사용한다. RDS 보안 그룹은 EKS 워커에 연결된 클러스터 보안 그룹에서 들어오는 PostgreSQL 연결을 허용한다. RDS의 수신 포트와 보안 그룹의 허용 포트는 `rds_settings.port`로 설정한다. 생략하면 엔진의 기본 포트를 사용한다. DB 서브넷에는 인터넷 기본 경로가 없고, RDS는 관리자 비밀번호를 Secrets Manager에서 관리한다.
 
 ## NAT와 DB 장애 전환
 

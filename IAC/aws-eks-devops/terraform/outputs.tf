@@ -15,7 +15,7 @@ output "kubeconfig_command" {
 }
 
 output "rds_endpoint" {
-  value = "${module.rds.host}:${var.rds_settings.port}"
+  value = "${module.rds.host}:${local.rds_port}"
 }
 
 output "rds_secret_arn" {

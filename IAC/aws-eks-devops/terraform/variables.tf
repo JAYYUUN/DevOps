@@ -170,6 +170,17 @@ variable "management_settings" {
 
 # -------------------- RDS --------------------
 
+variable "rds_engine" {
+  description = "RDS engine for the application database."
+  type        = string
+  default     = "postgres"
+
+  validation {
+    condition     = contains(["postgres", "mysql"], var.rds_engine)
+    error_message = "Use postgres or mysql as the RDS engine."
+  }
+}
+
 variable "rds_instance_class" {
   type    = string
   default = "db.t4g.micro"
@@ -177,7 +188,7 @@ variable "rds_instance_class" {
 
 variable "rds_multi_az" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "rds_deletion_protection" {
@@ -186,19 +197,19 @@ variable "rds_deletion_protection" {
 }
 
 variable "rds_final_snapshot_identifier" {
-  description = "Name for the final snapshot. Null uses <name>-mysql-final."
+  description = "Name for the final snapshot. Null uses <name>-<database engine>-final."
   type        = string
   default     = null
 }
 
 variable "rds_settings" {
   type = object({
-    engine_version              = optional(string, "8.4")
+    engine_version              = optional(string)
     allocated_storage_gib       = optional(number, 20)
     max_allocated_storage_gib   = optional(number)
-    db_name                     = optional(string, "sampleapp")
+    db_name                     = optional(string)
     username                    = optional(string, "dbadmin")
-    port                        = optional(number, 3306)
+    port                        = optional(number)
     backup_retention_days       = optional(number, 7)
     backup_window               = optional(string)
     maintenance_window          = optional(string)
@@ -211,12 +222,12 @@ variable "rds_settings" {
   nullable = false
 
   validation {
-    condition     = can(regex("^[0-9]+[.][0-9]+([.][0-9]+)?$", var.rds_settings.engine_version))
-    error_message = "Use a MySQL engine version such as 8.4 or 8.4.9."
+    condition     = var.rds_settings.engine_version == null || can(regex("^[0-9]+([.][0-9]+){0,2}$", var.rds_settings.engine_version))
+    error_message = "Use a database engine version such as 17.12 or 8.4.13."
   }
 
   validation {
-    condition     = var.rds_settings.port >= 1150 && var.rds_settings.port <= 65535 && floor(var.rds_settings.port) == var.rds_settings.port
+    condition     = var.rds_settings.port == null ? true : (var.rds_settings.port >= 1150 && var.rds_settings.port <= 65535 && floor(var.rds_settings.port) == var.rds_settings.port)
     error_message = "The RDS port must be a whole number between 1150 and 65535."
   }
 

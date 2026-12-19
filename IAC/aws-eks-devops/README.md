@@ -1,11 +1,13 @@
 # AWS EKS DevOps 
 
-서울 리전의 두 가용 영역에 EKS와 RDS MySQL을 구축하는 Terraform 프로젝트다. 관리자는 Systems Manager Session Manager로 Private App 서브넷의 EC2에 접속해 `kubectl`을 실행한다.
+서울 리전의 두 가용 영역에 EKS와 RDS PostgreSQL Multi-AZ를 구축하는 Terraform 프로젝트다. 관리자는 Systems Manager Session Manager로 Private App 서브넷의 EC2에 접속해 `kubectl`을 실행한다.
 
 ![서울 리전의 두 AZ와 관리자 SSM 접속 및 서비스 ALB 경로를 표시한 AWS EKS DevOps 구성도](terraform/docs/architecture.png)
 
+구성도의 AZ 배치는 예시다. RDS는 PostgreSQL Primary와 Standby를 서로 다른 AZ에 배치한다.
+
 - **관리 경로** · 관리자 PC → SSM → 관리용 EC2 → EKS Private API TCP 443. 관리용 EC2는 공인 IP와 인바운드 규칙 없이 NAT를 통해 SSM에 연결한다.
-- **DB 경로** · EKS 워커의 EKS 클러스터 보안 그룹 → RDS TCP 3306(기본값). DB 서브넷에는 인터넷 기본 경로가 없다. RDS가 관리자 비밀번호를 Secrets Manager에서 관리한다.
+- **DB 경로** · EKS 워커의 EKS 클러스터 보안 그룹 → PostgreSQL TCP 5432. DB 서브넷에는 인터넷 기본 경로가 없다. RDS가 관리자 비밀번호를 Secrets Manager에서 관리한다.
 - **서비스 진입점** · Public 서브넷에는 인터넷 공개 ALB를 검색하는 태그를 지정한다. 다음 단계에서 AWS Load Balancer Controller와 Ingress를 적용하면 ALB가 생성된다.
 
 ## Terraform 구성
@@ -15,17 +17,17 @@
 | `terraform/main.tf` | 모듈 연결, EKS Access Entry, ECR |
 | `terraform/modules/network/` | AZ별 Public/App/DB 서브넷과 라우팅, NAT |
 | `terraform/modules/eks/` | EKS Private API, AZ별 Managed Node Group, EKS IAM 역할, control plane 로그 |
-| `terraform/modules/security/` | 관리용 EC2·RDS 보안 그룹과 EKS Private API·MySQL 접근 규칙 |
+| `terraform/modules/security/` | 관리용 EC2·RDS 보안 그룹과 EKS Private API·DB 접근 규칙 |
 | `terraform/modules/management/` | SSM 관리용 EC2, 인스턴스 역할, `kubectl` 설치 |
-| `terraform/modules/rds/` | MySQL 8.4, DB 서브넷 그룹, 암호화, 백업, 관리자 비밀번호 관리 |
+| `terraform/modules/rds/` | PostgreSQL 17 Multi-AZ, DB 서브넷 그룹, 암호화, 백업, 관리자 비밀번호 관리 |
 
-첫 실습의 기본값은 `nat_mode = "single"`과 `rds_multi_az = false`다. 고가용성 실습은 `nat_mode = "per_az"`와 `rds_multi_az = true`를 설정한다. 두 구성 모두 각 AZ에 워커를 1대씩 배치한다.
+실습 설정은 `nat_mode = "single"`과 `rds_multi_az = true`다. AZ별 NAT를 쓰려면 `nat_mode = "per_az"`로 바꾼다. 각 AZ에 워커를 1대씩 배치한다.
 
 ## GitHub Actions와 Argo CD
 
-GitHub Actions가 `app/`에 연결한 Spring Boot 프로젝트의 컨테이너 빌드를 검증하고, `main`에 반영된 이미지를 ECR에 올린다. 이미지의 digest가 Git의 Deployment에 기록되면 EKS 안의 Argo CD가 변경을 감지해 배포한다.
+애플리케이션 소스, 배포 매니페스트, GitHub Actions와 Argo CD 설정은 `microservice-shop` 저장소에서 관리한다.
 
-- [EKS CI/CD 환경 준비](./cicd/cicd-setup.md) — 배포 흐름, OIDC 권한 설정, GitHub Actions 실행과 Argo CD 설치
+- [EKS CI/CD 환경 준비](https://github.com/JAYYUUN/microservice-shop/blob/main/cicd/cicd-setup.md) — 배포 흐름, OIDC 권한 설정, GitHub Actions 실행과 Argo CD 설치
 
 ## 상세 문서
 
@@ -71,11 +73,11 @@ kubectl get pods -n kube-system
 
 기존 관리용 EC2에서 kubeconfig를 수동으로 갱신할 때는 `terraform output -raw kubeconfig_command`로 나온 명령을 EC2에서 실행한다.
 
-두 AZ에 있는 워커 노드의 상태가 `Ready`인지 확인한다. 관리자 PC에서 `terraform output -raw rds_endpoint`를 실행하고, 출력된 `호스트:포트`를 관리용 EC2의 `RDS_ENDPOINT`에 넣는다. 다음 명령으로 Pod에서 MySQL 서버가 응답하는지 확인할 수 있다.
+두 AZ에 있는 워커 노드의 상태가 `Ready`인지 확인한다. 관리자 PC에서 `terraform output -raw rds_endpoint`를 실행하고, 출력된 `호스트:포트`를 관리용 EC2의 `RDS_ENDPOINT`에 넣는다. 다음 명령으로 Pod에서 PostgreSQL 서버가 연결을 받는지 확인할 수 있다.
 
 ```bash
 RDS_ENDPOINT='<RDS_ENDPOINT>'
-kubectl run mysql-check --image=mysql:8.4 --restart=Never --rm -i --command -- mysqladmin ping --connect-timeout=5 --host="${RDS_ENDPOINT%:*}" --port="${RDS_ENDPOINT##*:}"
+kubectl run postgres-check --image=postgres:17 --restart=Never --rm -i --command -- pg_isready --timeout=5 --host="${RDS_ENDPOINT%:*}" --port="${RDS_ENDPOINT##*:}"
 ```
 
 ## 실습 리소스 정리

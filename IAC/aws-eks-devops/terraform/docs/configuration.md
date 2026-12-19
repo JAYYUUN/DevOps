@@ -20,23 +20,23 @@
 | `management_instance_type` | `t3.micro` | 인스턴스 유형에 맞는 AMI 아키텍처를 선택한다. `t3.micro`는 x86_64다. |
 | `management_settings` | 현재 리전의 최신 AWS 공식 AL2023 Standard x86_64, AMI 기본 루트 볼륨 크기와 gp3 | `ami_id`를 지정하면 해당 이미지를 사용한다. 기본 AMI가 새 버전으로 바뀌면 다음 플랜에서 관리용 EC2 교체가 잡힐 수 있다. |
 | `rds_instance_class` | `db.t4g.micro` | 대상 리전에서 원하는 배포 방식과 함께 사용할 수 있는 사양을 선택한다. |
-| `rds_multi_az` | `false` | `true`이면 다른 AZ에 장애 전환용 Standby를 둔다. |
+| `rds_engine` | `postgres` | 엔진을 변경하면 DB 인스턴스가 교체된다. |
+| `rds_multi_az` | `true` | 다른 AZ에 장애 전환용 Standby를 둔다. |
 | `rds_deletion_protection` | `true` | RDS를 삭제하려면 먼저 `false`로 설정해 적용한다. |
-| `rds_final_snapshot_identifier` | `null` | 생략하면 `<name>-mysql-final`을 사용한다. 같은 이름의 스냅샷이 있으면 새 이름을 지정한다. |
-| `rds_settings` | MySQL 8.4, 20GiB, TCP 3306, 백업 7일 | 엔진 버전, 스토리지 자동 확장 상한, DB·관리자 이름, 포트, 백업·점검 시간, 업데이트 및 최종 스냅샷 정책을 지정한다. |
+| `rds_final_snapshot_identifier` | `null` | PostgreSQL에서는 `<name>-postgresql-final`을 사용한다. 같은 이름의 스냅샷이 있으면 새 이름을 지정한다. |
+| `rds_settings` | PostgreSQL 17, 20GiB, TCP 5432, 백업 7일 | 엔진 버전, 스토리지 자동 확장 상한, DB·관리자 이름, 포트, 백업·점검 시간, 업데이트 및 최종 스냅샷 정책을 지정한다. |
 | `ecr_settings` | `<name>/sample-app`, `IMMUTABLE`, 푸시 시 스캔 | 저장소 이름, 태그 덮어쓰기 여부, 푸시 시 스캔을 설정한다. |
 
 선택 항목은 생략하면 기본값이 적용된다. 예를 들어 `node_group = { min_size = 2, desired_size = 2, max_size = 4 }`로 두 AZ의 기본 워커를 각각 두 대로 늘릴 수 있다. RDS 포트를 바꾸면 보안 그룹 규칙과 `rds_endpoint` 출력에도 같은 포트가 반영된다.
 
 RDS의 백업·점검 시간은 UTC로 입력한다. `apply_immediately`를 켜면 변경에 따라 서비스가 일시 중단될 수 있다. [Terraform AWS Provider의 RDS 설정](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/db_instance)
 
-## 기본 실습에서 고가용성 구성으로 전환
+## AZ마다 NAT Gateway를 두는 구성
 
-`terraform.tfvars`에서 아래 두 값을 변경한 뒤 `terraform plan`으로 NAT와 RDS 변경을 확인한다. 변경 전후에도 각 AZ의 노드 그룹은 기본적으로 워커 한 대를 유지한다.
+`terraform.tfvars`에서 아래 값을 변경한 뒤 `terraform plan`으로 NAT 변경을 확인한다. PostgreSQL Multi-AZ와 각 AZ의 기본 워커 한 대는 그대로 사용한다.
 
 ```hcl
-nat_mode     = "per_az"
-rds_multi_az = true
+nat_mode = "per_az"
 ```
 
 ## 수정 위치 찾기
@@ -47,6 +47,6 @@ rds_multi_az = true
 | AZ별 워커 수와 증설 범위 | `terraform.tfvars`의 `node_group` |
 | RDS 엔진 버전, 초기 스토리지, 백업 보관 기간 | `terraform.tfvars`의 `rds_settings` |
 | 관리용 EC2의 kubectl 설치 방식 | [bootstrap.sh.tftpl](../modules/management/bootstrap.sh.tftpl) |
-| 관리용 EC2에서 EKS API로 가는 네트워크 접근, MySQL에 접속할 보안 그룹 | [Security 모듈 main.tf](../modules/security/main.tf) |
+| 관리용 EC2에서 EKS API로 가는 네트워크 접근, PostgreSQL에 접속할 보안 그룹 | [Security 모듈 main.tf](../modules/security/main.tf) |
 
 실행 순서와 적용 후 확인 명령은 [프로젝트 README](../../README.md#계획-및-적용)에 있다.

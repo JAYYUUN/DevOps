@@ -1,6 +1,8 @@
 locals {
   first_az      = sort(keys(var.subnets))[0]
   management_az = coalesce(var.management_az, local.first_az)
+  rds_name      = "${var.name}-${var.rds_engine == "postgres" ? "postgresql" : "mysql"}"
+  rds_port      = coalesce(var.rds_settings.port, var.rds_engine == "postgres" ? 5432 : 3306)
 }
 
 # 네트워크를 만든다.
@@ -33,7 +35,7 @@ module "security" {
   name                      = var.name
   vpc_id                    = module.network.vpc_id
   cluster_security_group_id = module.eks.cluster_security_group_id
-  mysql_port                = var.rds_settings.port
+  db_port                   = local.rds_port
 }
 
 # AMI ID를 생략하면 현재 리전에서 AWS 공식 Amazon Linux 2023 이미지를 찾는다.
@@ -69,19 +71,23 @@ module "management" {
   settings           = var.management_settings
 }
 
-# RDS를 만든다.
+# 선택한 엔진의 RDS를 DB 서브넷에 만든다.
 module "rds" {
   source = "./modules/rds"
 
-  name              = "${var.name}-mysql"
+  name              = local.rds_name
+  engine            = var.rds_engine
   subnet_ids        = values(module.network.db_subnet_ids)
   security_group_id = module.security.rds_security_group_id
 
   settings = merge(var.rds_settings, {
+    engine_version            = coalesce(var.rds_settings.engine_version, var.rds_engine == "postgres" ? "17" : "8.4")
+    db_name                   = coalesce(var.rds_settings.db_name, var.rds_engine == "postgres" ? "shop" : "sampleapp")
+    port                      = local.rds_port
     instance_class            = var.rds_instance_class
     multi_az                  = var.rds_multi_az
     deletion_protection       = var.rds_deletion_protection
-    final_snapshot_identifier = coalesce(var.rds_final_snapshot_identifier, "${var.name}-mysql-final")
+    final_snapshot_identifier = coalesce(var.rds_final_snapshot_identifier, "${local.rds_name}-final")
   })
 }
 
