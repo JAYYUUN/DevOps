@@ -58,6 +58,6 @@ AWS 리전의 Amazon EKS에서는 AWS가 Kubernetes **control plane**을 운영�
 
 ## 3. 현재 Terraform 프로젝트에 적용되는 설정
 
-이 프로젝트는 [EKS 모듈의 `aws_eks_node_group`](../terraform/modules/eks/main.tf)으로 **Managed Node Group**을 구성한다. [설정 예제](../terraform/terraform.tfvars.example)에서 워커 유형, On-Demand·Spot, AZ별 최소·희망·최대 대수와 디스크를 바꿀 수 있다. 기본값은 두 AZ에서 각각 `t3.medium` On-Demand 워커 한 대를 실행하는 설정이다.
+이 프로젝트는 [EKS 모듈의 `aws_eks_node_group`](../modules/eks/main.tf)으로 **Managed Node Group**을 구성한다. [설정 예제](../terraform.tfvars.example)에서 워커 유형, On-Demand·Spot, AZ별 최소·희망·최대 대수와 디스크를 바꿀 수 있다. 기본값은 두 AZ에서 각각 `t3.medium` On-Demand 워커 한 대를 실행하는 설정이다.
 
 예를 들어 각 AZ에서 상시 워커를 한 대로 유지하려면 `terraform.tfvars`의 기존 `node_group` 안에서 `min_size`, `desired_size`, `max_size`를 모두 `1`로 설정한다. 이 세 값은 노드 그룹 **하나당** 적용된다. Auto Mode로 바꾸려면 EKS 모듈의 컴퓨팅 구성도 변경해야 한다.

@@ -250,3 +250,21 @@ variable "ecr_settings" {
     error_message = "ECR image_tag_mutability must be IMMUTABLE or MUTABLE."
   }
 }
+
+# -------------------- GitHub Actions --------------------
+
+variable "github_actions" {
+  type = object({
+    oidc_subject      = string
+    oidc_provider_arn = optional(string)
+  })
+  default = null
+
+  validation {
+    condition = var.github_actions == null ? true : can(regex(
+      "^repo:[A-Za-z0-9_.-]+(@[0-9]+)?/[A-Za-z0-9_.-]+(@[0-9]+)?:ref:refs/heads/main$",
+      var.github_actions.oidc_subject
+    ))
+    error_message = "Set github_actions.oidc_subject to the GitHub OIDC subject for a specific repository's main branch."
+  }
+}

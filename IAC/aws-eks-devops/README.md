@@ -2,7 +2,7 @@
 
 서울 리전의 두 가용 영역에 EKS와 RDS MySQL을 구축하는 Terraform 프로젝트다. 관리자는 Systems Manager Session Manager로 Private App 서브넷의 EC2에 접속해 `kubectl`을 실행한다.
 
-![서울 리전의 두 AZ와 관리자 SSM 접속 및 서비스 ALB 경로를 표시한 AWS EKS DevOps 구성도](docs/architecture.png)
+![서울 리전의 두 AZ와 관리자 SSM 접속 및 서비스 ALB 경로를 표시한 AWS EKS DevOps 구성도](terraform/docs/architecture.png)
 
 - **관리 경로** · 관리자 PC → SSM → 관리용 EC2 → EKS Private API TCP 443. 관리용 EC2는 공인 IP와 인바운드 규칙 없이 NAT를 통해 SSM에 연결한다.
 - **DB 경로** · EKS 워커의 EKS 클러스터 보안 그룹 → RDS TCP 3306(기본값). DB 서브넷에는 인터넷 기본 경로가 없다. RDS가 관리자 비밀번호를 Secrets Manager에서 관리한다.
@@ -21,13 +21,19 @@
 
 첫 실습의 기본값은 `nat_mode = "single"`과 `rds_multi_az = false`다. 고가용성 실습은 `nat_mode = "per_az"`와 `rds_multi_az = true`를 설정한다. 두 구성 모두 각 AZ에 워커를 1대씩 배치한다.
 
+## GitHub Actions와 Argo CD
+
+GitHub Actions가 `app/`에 연결한 Spring Boot 프로젝트의 컨테이너 빌드를 검증하고, `main`에 반영된 이미지를 ECR에 올린다. 이미지의 digest가 Git의 Deployment에 기록되면 EKS 안의 Argo CD가 변경을 감지해 배포한다.
+
+- [EKS CI/CD 환경 준비](./manifests/docs/cicd-setup.md) — 배포 흐름, OIDC 권한 설정, GitHub Actions 실행과 Argo CD 설치
+
 ## 상세 문서
 
-- [Terraform 모듈 구조와 값 전달](./docs/terraform-modules.md) — 루트와 하위 모듈에서 입력값과 출력값이 연결되는 방식
-- [AWS EKS DevOps 아키텍처](./docs/architecture.md) — AZ별 리소스, 관리자 SSM 접속, 서비스 사용자 요청 경로
-- [Terraform 설정 가이드](./docs/configuration.md) — 입력값, 기본값, 고가용성 전환, 설정별 수정 위치
-- [Terraform 상태 파일 이해하기](./docs/terraform-state.md) — 상태 파일의 역할, 리소스 조회, 보관과 정리
-- [EKS 컴퓨팅 옵션 비교](./docs/eks-compute-options.md) — 워커 운영 방식 4가지와 Auto Mode·Managed Node Group 선택 기준
+- [Terraform 모듈 구조와 값 전달](./terraform/docs/terraform-modules.md) — 루트와 하위 모듈에서 입력값과 출력값이 연결되는 방식
+- [AWS EKS DevOps 아키텍처](./terraform/docs/architecture.md) — AZ별 리소스, 관리자 SSM 접속, 서비스 사용자 요청 경로
+- [Terraform 설정 가이드](./terraform/docs/configuration.md) — 입력값, 기본값, 고가용성 전환, 설정별 수정 위치
+- [Terraform 상태 파일 이해하기](./terraform/docs/terraform-state.md) — 상태 파일의 역할, 리소스 조회, 보관과 정리
+- [EKS 컴퓨팅 옵션 비교](./terraform/docs/eks-compute-options.md) — 워커 운영 방식 4가지와 Auto Mode·Managed Node Group 선택 기준
 
 ## 계획 및 적용
 

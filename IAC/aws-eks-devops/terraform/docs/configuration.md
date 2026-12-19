@@ -1,6 +1,6 @@
 # AWS EKS DevOps Terraform 설정 가이드
 
-환경별 설정은 `terraform/terraform.tfvars`에 적는다. 저장소에서는 [terraform.tfvars.example](../terraform/terraform.tfvars.example)을 제공한다. [variables.tf](../terraform/variables.tf)에서 입력값의 기본값과 허용 형식을 확인할 수 있다.
+환경별 설정은 `terraform/terraform.tfvars`에 적는다. 저장소에서는 [terraform.tfvars.example](../terraform.tfvars.example)을 제공한다. [variables.tf](../variables.tf)에서 입력값의 기본값과 허용 형식을 확인할 수 있다.
 
 ## 자주 바꾸는 설정
 
@@ -46,7 +46,7 @@ rds_multi_az = true
 | AZ, VPC 대역, 인스턴스 유형, NAT 수, RDS Multi-AZ | `terraform/terraform.tfvars` |
 | AZ별 워커 수와 증설 범위 | `terraform.tfvars`의 `node_group` |
 | RDS 엔진 버전, 초기 스토리지, 백업 보관 기간 | `terraform.tfvars`의 `rds_settings` |
-| 관리용 EC2의 kubectl 설치 방식 | [bootstrap.sh.tftpl](../terraform/modules/management/bootstrap.sh.tftpl) |
-| 관리용 EC2에서 EKS API로 가는 네트워크 접근, MySQL에 접속할 보안 그룹 | [Security 모듈 main.tf](../terraform/modules/security/main.tf) |
+| 관리용 EC2의 kubectl 설치 방식 | [bootstrap.sh.tftpl](../modules/management/bootstrap.sh.tftpl) |
+| 관리용 EC2에서 EKS API로 가는 네트워크 접근, MySQL에 접속할 보안 그룹 | [Security 모듈 main.tf](../modules/security/main.tf) |
 
-실행 순서와 적용 후 확인 명령은 [프로젝트 README](../README.md#계획-및-적용)에 있다.
+실행 순서와 적용 후 확인 명령은 [프로젝트 README](../../README.md#계획-및-적용)에 있다.

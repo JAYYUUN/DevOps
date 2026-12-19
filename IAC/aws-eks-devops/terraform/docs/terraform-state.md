@@ -38,4 +38,4 @@ Terraform이 직접 관리하는 대상에는 EKS, 관리용 EC2, RDS, ECR이 �
 
 - 저장소의 `.gitignore`는 실제 `.tfvars`, 상태와 백업, 저장된 플랜을 Git에서 제외한다. 상태와 플랜은 인프라 속성과 민감한 값을 포함할 수 있으므로 접근을 제한해 보관한다. `.terraform.lock.hcl`은 Git으로 관리한다. [Terraform의 민감 데이터](https://developer.hashicorp.com/terraform/language/manage-sensitive-data)
 - AWS 리소스가 살아 있는 상태에서 상태 파일을 잃었다면, 다시 적용하기 전에 사용한 상태의 백업을 복구하거나 실제 리소스를 올바른 주소로 가져온다. [Terraform 상태의 역할](https://developer.hashicorp.com/terraform/language/state/purpose)
-- 실습을 정리할 때는 [README의 삭제 절차](../README.md#실습-리소스-정리)에 따라 RDS 삭제 보호, 최종 스냅샷, ECR 이미지 및 ALB를 확인한다.
+- 실습을 정리할 때는 [README의 삭제 절차](../../README.md#실습-리소스-정리)에 따라 RDS 삭제 보호, 최종 스냅샷, ECR 이미지 및 ALB를 확인한다.

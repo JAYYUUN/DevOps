@@ -151,3 +151,12 @@ ecr_settings = {
   scan_on_push         = true
   # true이면 이미지가 ECR에 푸시될 때 취약점 스캔을 실행한다.
 }
+
+# -------------------- GitHub Actions --------------------
+# CI를 사용하려면 아래 설정의 주석을 해제한다.
+# github_actions = {
+#   oidc_subject      = "repo:JAYYUUN@213729917/DevOps@1423436074:ref:refs/heads/main"
+#   # GitHub가 main 워크플로에 발급하는 OIDC 토큰의 sub 값이다.
+#   oidc_provider_arn = null
+#   # AWS 계정에 GitHub OIDC provider가 이미 있으면 기존 ARN을 지정한다.
+# }

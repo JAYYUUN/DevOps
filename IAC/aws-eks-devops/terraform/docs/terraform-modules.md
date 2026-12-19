@@ -29,7 +29,7 @@ terraform/
 
 ### 보안 그룹과 접근 규칙
 
-[Security 모듈](../terraform/modules/security/)에서 관리용 EC2와 RDS의 보안 그룹을 만들고 접근 규칙을 설정한다. 루트는 Network 모듈의 VPC ID와 EKS가 자동 생성한 클러스터 보안 그룹 ID를 Security 모듈에 넘긴다. Security 모듈이 반환한 그룹 ID는 관리용 EC2와 RDS 모듈에 각각 전달한다.
+[Security 모듈](../modules/security/)에서 관리용 EC2와 RDS의 보안 그룹을 만들고 접근 규칙을 설정한다. 루트는 Network 모듈의 VPC ID와 EKS가 자동 생성한 클러스터 보안 그룹 ID를 Security 모듈에 넘긴다. Security 모듈이 반환한 그룹 ID는 관리용 EC2와 RDS 모듈에 각각 전달한다.
 
 | 보안 그룹 | 생성 주체 | Security 모듈이 설정하는 규칙 |
 | --- | --- | --- |
@@ -37,18 +37,18 @@ terraform/
 | 관리용 EC2 | Security 모듈 | SSM 등으로 나가는 HTTPS 통신을 허용한다. |
 | RDS | Security 모듈 | EKS 워커에서 RDS의 MySQL 포트로 오는 연결을 허용한다. |
 
-[moved.tf](../terraform/moved.tf)는 기존 Terraform 상태에 있는 보안 그룹과 규칙의 주소를 `module.security`로 이전한다. [Terraform 리소스 주소 이전](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring)
+[moved.tf](../moved.tf)는 기존 Terraform 상태에 있는 보안 그룹과 규칙의 주소를 `module.security`로 이전한다. [Terraform 리소스 주소 이전](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring)
 
 ## 입력값이 다른 모듈로 전달되는 과정
 
-루트의 [main.tf](../terraform/main.tf)는 **사용자가 정한 설정값**과 **다른 모듈이 만든 리소스 정보**를 모아 하위 모듈에 넘긴다. EKS 모듈의 워커 사양과 App 서브넷이 각각 어디서 오는지 보면 두 흐름을 확인할 수 있다.
+루트의 [main.tf](../main.tf)는 **사용자가 정한 설정값**과 **다른 모듈이 만든 리소스 정보**를 모아 하위 모듈에 넘긴다. EKS 모듈의 워커 사양과 App 서브넷이 각각 어디서 오는지 보면 두 흐름을 확인할 수 있다.
 
 | EKS 모듈이 받는 값 | 값이 오는 경로 |
 | --- | --- |
 | 워커 노드 사양 `instance_type` | `terraform.tfvars`의 `node_instance_type` → 루트 `variables.tf`에 선언된 변수 → 루트 `main.tf`의 `var.node_instance_type` |
 | 워커가 들어갈 서브넷 `app_subnet_ids` | Network 모듈이 생성한 App 서브넷 → Network 모듈의 `outputs.tf` → 루트 `main.tf`의 `module.network.app_subnet_ids` |
 
-두 값은 루트 `main.tf`의 `module "eks"` 블록에서 만난다. 앞의 `app_subnet_ids`와 `instance_type`은 [EKS 모듈의 variables.tf](../terraform/modules/eks/variables.tf)에 선언된 입력 이름이고, 등호 뒤는 루트에서 전달하는 값이다.
+두 값은 루트 `main.tf`의 `module "eks"` 블록에서 만난다. 앞의 `app_subnet_ids`와 `instance_type`은 [EKS 모듈의 variables.tf](../modules/eks/variables.tf)에 선언된 입력 이름이고, 등호 뒤는 루트에서 전달하는 값이다.
 
 ```hcl
 module "eks" {
@@ -63,11 +63,11 @@ module "eks" {
 }
 ```
 
-[EKS 모듈의 main.tf](../terraform/modules/eks/main.tf)는 `var.app_subnet_ids`를 AZ 이름과 서브넷 ID의 쌍으로 읽어 AZ별 App 서브넷에 노드 그룹을 하나씩 만든다. 워커 사양은 `node_group.instance_types`에 지정한 목록을 사용하고, 목록을 생략하면 `instance_type`으로 전달받은 유형을 사용한다.
+[EKS 모듈의 main.tf](../modules/eks/main.tf)는 `var.app_subnet_ids`를 AZ 이름과 서브넷 ID의 쌍으로 읽어 AZ별 App 서브넷에 노드 그룹을 하나씩 만든다. 워커 사양은 `node_group.instance_types`에 지정한 목록을 사용하고, 목록을 생략하면 `instance_type`으로 전달받은 유형을 사용한다.
 
 ### 모듈이 만든 값은 어디에 다시 쓰나
 
-루트는 각 모듈의 출력값을 관리용 EC2, RDS, 접근 권한 설정에도 사용한다. 예를 들어 [RDS 모듈](../terraform/modules/rds/)에는 Network 모듈에서 받은 DB 서브넷 ID 두 개와 Security 모듈의 RDS 보안 그룹 ID를 함께 넘긴다. RDS 모듈은 두 서브넷을 DB 서브넷 그룹에 묶고, 해당 보안 그룹을 MySQL 인스턴스에 연결한다.
+루트는 각 모듈의 출력값을 관리용 EC2, RDS, 접근 권한 설정에도 사용한다. 예를 들어 [RDS 모듈](../modules/rds/)에는 Network 모듈에서 받은 DB 서브넷 ID 두 개와 Security 모듈의 RDS 보안 그룹 ID를 함께 넘긴다. RDS 모듈은 두 서브넷을 DB 서브넷 그룹에 묶고, 해당 보안 그룹을 MySQL 인스턴스에 연결한다.
 
 관리용 EC2의 부팅 이미지는 루트 `main.tf`가 정한다. `terraform.tfvars`의 `management_settings.ami_id`를 지정했으면 그 값을 쓰고, 생략했으면 EC2 이미지 목록에서 현재 리전의 AWS 공식 Amazon Linux 2023 Standard x86_64 AMI를 고른다. 루트는 선택된 ID를 `management` 모듈에 넘긴다.
 
@@ -82,7 +82,7 @@ module "eks" {
 
 ## 출력값을 꺼내 쓰는 방법
 
-하위 모듈의 `outputs.tf`는 루트가 다른 모듈을 연결할 때 사용할 값을 반환한다. 루트의 [outputs.tf](../terraform/outputs.tf)는 사용자에게 필요한 값을 골라 `terraform output`에 노출한다.
+하위 모듈의 `outputs.tf`는 루트가 다른 모듈을 연결할 때 사용할 값을 반환한다. 루트의 [outputs.tf](../outputs.tf)는 사용자에게 필요한 값을 골라 `terraform output`에 노출한다.
 
 ```powershell
 terraform output -raw management_session_command
