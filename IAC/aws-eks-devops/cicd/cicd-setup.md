@@ -13,7 +13,7 @@
 
 ### ECR에 올린 이미지가 어떻게 배포되나
 
-[deployment.yaml](../app/deployment.yaml)의 `image:`는 **Pod를 실행할 때 가져올 이미지 주소**다. 주소에 들어가는 digest는 이미지 내용으로 계산한 식별값이라, 어떤 이미지를 실행할지 정확히 지정할 수 있다.
+[deployment.yaml](../manifests/app/deployment.yaml)의 `image:`는 **Pod를 실행할 때 가져올 이미지 주소**다. 주소에 들어가는 digest는 이미지 내용으로 계산한 식별값이라, 어떤 이미지를 실행할지 정확히 지정할 수 있다.
 
 1. **GitHub Actions가 새 이미지를 ECR에 올린다.** 업로드가 끝나면 이번에 올린 이미지의 digest를 ECR에서 읽어온다.
 2. **Actions가 `deployment.yaml`의 `image:` 한 줄을 바꾼다.** ECR 저장소 주소에 새 digest를 붙인다.
@@ -47,7 +47,7 @@ aws sts get-caller-identity --profile eks-devops
 
 ### 1-2. `terraform.tfvars`에 아래 값 추가
 
-방금 이동한 `terraform/` 폴더에서 `terraform.tfvars`를 연다. 기존에 `aws_profile = "eks-devops"`가 설정돼 있으면 그대로 두고 `github_actions` 블록만 추가한다. 파일을 처음 만드는 경우에는 [terraform.tfvars.example](../../terraform/terraform.tfvars.example)을 `terraform.tfvars`로 복사하고 아래 설정을 반영한다.
+방금 이동한 `terraform/` 폴더에서 `terraform.tfvars`를 연다. 기존에 `aws_profile = "eks-devops"`가 설정돼 있으면 그대로 두고 `github_actions` 블록만 추가한다. 파일을 처음 만드는 경우에는 [terraform.tfvars.example](../terraform/terraform.tfvars.example)을 `terraform.tfvars`로 복사하고 아래 설정을 반영한다.
 
 ```hcl
 aws_profile = "eks-devops"
@@ -62,7 +62,7 @@ github_actions = {
 
 ### 1-3. Terraform을 적용하고 출력값 두 개 확인
 
-같은 PowerShell에서 아래 명령을 실행한다. `terraform plan`에서 생성할 리소스를 확인한 뒤 `terraform apply tfplan`을 실행한다. [github-actions.tf](../../terraform/github-actions.tf)가 만드는 IAM 역할에는 이 프로젝트의 ECR에 이미지를 올리고 조회할 권한이 들어 있다.
+같은 PowerShell에서 아래 명령을 실행한다. `terraform plan`에서 생성할 리소스를 확인한 뒤 `terraform apply tfplan`을 실행한다. [github-actions.tf](../terraform/github-actions.tf)가 만드는 IAM 역할에는 이 프로젝트의 ECR에 이미지를 올리고 조회할 권한이 들어 있다.
 
 ```powershell
 terraform init
@@ -83,15 +83,15 @@ GitHub 저장소의 **Settings → Secrets and variables → Actions → Variabl
 | `EKS_CI_ROLE_ARN` | `github_actions_role_arn` |
 | `EKS_ECR_REPOSITORY_URL` | `ecr_repository_url` |
 
-배포할 Spring Boot 프로젝트와 해당 프로젝트의 `Dockerfile`을 `IAC/aws-eks-devops/app/`에 둔다. Dockerfile이 들어오기 전에는 워크플로가 빌드와 발행을 건너뛴다. 현재 [Deployment](../app/deployment.yaml)는 **8080 포트와 Actuator의 liveness·readiness 경로**를 사용하므로, 실제 앱의 포트와 헬스 체크 경로가 다르면 이 설정을 맞춘다.
+배포할 Spring Boot 프로젝트와 해당 프로젝트의 `Dockerfile`을 `IAC/aws-eks-devops/app/`에 둔다. Dockerfile이 들어오기 전에는 워크플로가 빌드와 발행을 건너뛴다. 현재 [Deployment](../manifests/app/deployment.yaml)는 **8080 포트와 Actuator의 liveness·readiness 경로**를 사용하므로, 실제 앱의 포트와 헬스 체크 경로가 다르면 이 설정을 맞춘다.
 
-[워크플로](../../../../.github/workflows/eks-app-ci.yml)의 `publish` job은 `id-token: write`로 OIDC 토큰을 요청하고, `contents: write`로 배포 커밋을 푸시한다. 저장소와 브랜치 정책에서도 Actions가 `main`에 푸시할 수 있어야 한다. [GitHub의 GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)
+[워크플로](../../../.github/workflows/eks-app-ci.yml)의 `publish` job은 `id-token: write`로 OIDC 토큰을 요청하고, `contents: write`로 배포 커밋을 푸시한다. 저장소와 브랜치 정책에서도 Actions가 `main`에 푸시할 수 있어야 한다. [GitHub의 GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)
 
 CI/CD 코드가 `main`에 올라가면 **Actions → EKS sample app CI**에서 실행 결과를 확인한다. 처음부터 다시 실행하려면 **Run workflow**에서 `main`을 선택한다.
 
 1. `publish`의 AWS 자격 증명 설정 단계가 성공하면 OIDC 역할 연결이 된 것이다.
 2. **Publish image to ECR**이 성공하면 AWS 콘솔의 ECR에서 커밋 SHA 태그를 확인한다.
-3. **Commit image digest for Argo CD**가 성공하면 `main`의 [deployment.yaml](../app/deployment.yaml)에 `<ECR 주소>@sha256:<digest>`가 기록됐는지 확인한다.
+3. **Commit image digest for Argo CD**가 성공하면 `main`의 [deployment.yaml](../manifests/app/deployment.yaml)에 `<ECR 주소>@sha256:<digest>`가 기록됐는지 확인한다.
 
 ## 3. Argo CD 설치와 배포 확인
 
@@ -108,7 +108,7 @@ aws ssm start-session --target $instanceId --region ap-northeast-2 --profile eks
 
 ### 3-2. 접속한 EC2에서 Argo CD 설치
 
-**SSM으로 접속한 뒤 같은 터미널에 입력하는 명령은 관리용 EC2에서 실행된다.** EC2는 첫 부팅 때 [bootstrap.sh.tftpl](../../terraform/modules/management/bootstrap.sh.tftpl)로 `kubectl`과 EKS 접속 설정(kubeconfig)을 준비한다. Terraform이 EC2의 IAM 역할을 EKS에 등록하므로, 이 세션에서 `kubectl`로 Private EKS를 관리할 수 있다. 아래 명령으로 워커가 `Ready`인지 확인하고 Argo CD를 설치한다. [Argo CD 설치 가이드](https://argo-cd.readthedocs.io/en/stable/getting_started/)
+**SSM으로 접속한 뒤 같은 터미널에 입력하는 명령은 관리용 EC2에서 실행된다.** EC2는 첫 부팅 때 [bootstrap.sh.tftpl](../terraform/modules/management/bootstrap.sh.tftpl)로 `kubectl`과 EKS 접속 설정(kubeconfig)을 준비한다. Terraform이 EC2의 IAM 역할을 EKS에 등록하므로, 이 세션에서 `kubectl`로 Private EKS를 관리할 수 있다. 아래 명령으로 워커가 `Ready`인지 확인하고 Argo CD를 설치한다. [Argo CD 설치 가이드](https://argo-cd.readthedocs.io/en/stable/getting_started/)
 
 ```bash
 sudo cloud-init status --wait
@@ -120,10 +120,10 @@ kubectl wait --for=condition=Available -n argocd deployment --all --timeout=300s
 kubectl rollout status -n argocd statefulset/argocd-application-controller --timeout=300s
 ```
 
-첫 이미지가 발행된 뒤 [Application 매니페스트](../argocd/application.yaml)를 적용한다. Argo CD가 `main`의 `manifests/app/`을 감시하고 `eks-devops` 네임스페이스에 자동으로 동기화한다. [Argo CD 자동 동기화](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
+첫 이미지가 발행된 뒤 [Application 매니페스트](./argocd/application.yaml)를 적용한다. Argo CD가 `main`의 `manifests/app/`을 감시하고 `eks-devops` 네임스페이스에 자동으로 동기화한다. [Argo CD 자동 동기화](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/JAYYUUN/DevOps/main/IAC/aws-eks-devops/manifests/argocd/application.yaml
+kubectl apply -f https://raw.githubusercontent.com/JAYYUUN/DevOps/main/IAC/aws-eks-devops/cicd/argocd/application.yaml
 kubectl get application sample-app -n argocd --watch
 ```
 

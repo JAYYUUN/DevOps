@@ -25,7 +25,7 @@
 
 GitHub Actions가 `app/`에 연결한 Spring Boot 프로젝트의 컨테이너 빌드를 검증하고, `main`에 반영된 이미지를 ECR에 올린다. 이미지의 digest가 Git의 Deployment에 기록되면 EKS 안의 Argo CD가 변경을 감지해 배포한다.
 
-- [EKS CI/CD 환경 준비](./manifests/docs/cicd-setup.md) — 배포 흐름, OIDC 권한 설정, GitHub Actions 실행과 Argo CD 설치
+- [EKS CI/CD 환경 준비](./cicd/cicd-setup.md) — 배포 흐름, OIDC 권한 설정, GitHub Actions 실행과 Argo CD 설치
 
 ## 상세 문서
 
