@@ -5,7 +5,7 @@
 **앱 소스 코드 변경을 `main` 브랜치에 반영 → GitHub Actions가 이미지를 빌드해 ECR에 업로드 → Actions가 Git의 Deployment 매니페스트(`deployment.yaml`)에 새 이미지의 digest를 기록하고 커밋 → Argo CD가 Git의 매니페스트 변경을 감지해 EKS에 적용 → EKS가 새 이미지로 Pod를 실행**
 
 | 단계 | 하는 일 | 필요한 도구와 권한 |
-| --- | --- | --- |
+| ---------- | --- | --- |
 | PR 검증 | Spring Boot 앱의 컨테이너 이미지가 빌드되는지 확인한다. | GitHub의 Ubuntu 러너가 PR 코드를 가져온 뒤 앱의 Dockerfile을 빌드한다. 빌드에 사용하는 Java 버전, 빌드 도구와 테스트는 앱의 Dockerfile에 따른다. |
 | 이미지 발행 | `main`의 앱을 빌드해 커밋 SHA 태그로 ECR에 올린다. | GitHub Actions는 이 저장소의 `main`에서 실행 중임을 증명하는 OIDC 토큰을 AWS STS에 보낸다. STS는 IAM 역할의 신뢰 정책을 확인한 뒤 임시 AWS 자격 증명을 발급한다. Actions는 이 자격 증명으로 AWS CLI의 `aws ecr get-login-password`를 실행해 ECR 로그인 토큰을 받는다. Docker는 이 토큰으로 ECR에 로그인한 뒤 빌드한 이미지를 `docker push`로 올린다. |
 | 배포 버전 기록 | GitHub Actions가 `deployment.yaml`에 다음 배포에서 쓸 이미지 주소를 기록한다. | ECR에서 digest를 조회할 때는 CI 역할의 임시 AWS 자격 증명을 쓰고, 변경을 GitHub에 올릴 때는 `GITHUB_TOKEN`을 쓴다. |
