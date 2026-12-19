@@ -83,7 +83,7 @@ GitHub 저장소의 **Settings → Secrets and variables → Actions → Variabl
 | `EKS_CI_ROLE_ARN` | `github_actions_role_arn` |
 | `EKS_ECR_REPOSITORY_URL` | `ecr_repository_url` |
 
-배포할 Spring Boot 프로젝트와 해당 프로젝트의 `Dockerfile`을 `IAC/aws-eks-devops/app/`에 둔다. Dockerfile이 들어오기 전에는 워크플로가 빌드와 발행을 건너뛴다. 현재 [Deployment](../manifests/app/deployment.yaml)는 **8080 포트와 Actuator의 liveness·readiness 경로**를 사용하므로, 실제 앱의 포트와 헬스 체크 경로가 다르면 이 설정을 맞춘다.
+현재 워크플로는 [microservice-shop의 상품 서비스 Dockerfile](../app/microservice-shop/services/product/Dockerfile)을 빌드한다. [Deployment](../manifests/app/deployment.yaml)는 **8080 포트와 Actuator의 liveness·readiness 경로**를 사용한다. 배포 전에 `eks-devops` 네임스페이스에 `product-service-config` Secret을 준비한다. Secret에는 PostgreSQL 연결에 필요한 `DB_URL`, `DB_USER`, `DB_PASSWORD`와 상품 서비스에 필요한 `ORDER_INTERNAL_TOKEN`을 넣는다.
 
 [워크플로](../../../.github/workflows/eks-app-ci.yml)의 `publish` job은 `id-token: write`로 OIDC 토큰을 요청하고, `contents: write`로 배포 커밋을 푸시한다. 저장소와 브랜치 정책에서도 Actions가 `main`에 푸시할 수 있어야 한다. [GitHub의 GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)
 
@@ -154,4 +154,4 @@ kubectl port-forward -n eks-devops service/sample-app 8080:80
 
 같은 EC2의 다른 SSM 세션에서 `curl -fsS http://localhost:8080/actuator/health/readiness`가 `{"status":"UP"}`를 반환하면 앱이 요청을 받을 준비가 된 것이다. [Spring Boot Actuator 헬스 체크](https://docs.spring.io/spring-boot/3.5/reference/actuator/endpoints.html)
 
-실제 이미지 발행과 Argo CD 배포는 Spring Boot 프로젝트를 연결한 뒤 위 순서로 확인한다.
+같은 세션에서 `curl -fsS http://localhost:8080/api/v1/products`를 실행해 상품 API가 PostgreSQL에서 상품을 읽어오는지도 확인한다.

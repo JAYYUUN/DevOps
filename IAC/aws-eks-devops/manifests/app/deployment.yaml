@@ -16,6 +16,12 @@ spec:
       containers:
         - name: sample-app
           image: sample-app:bootstrap
+          env:
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: product-service-config
           ports:
             - name: http
               containerPort: 8080
