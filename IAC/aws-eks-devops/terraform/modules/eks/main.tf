@@ -30,6 +30,11 @@ resource "aws_eks_cluster" "this" {
     endpoint_public_access  = false
   }
 
+  lifecycle {
+    # EKS API가 조회 시 반환하지 않는 생성 전용 값이므로 import 후 교체를 방지한다.
+    ignore_changes = [access_config[0].bootstrap_cluster_creator_admin_permissions]
+  }
+
   depends_on = [aws_iam_role_policy_attachment.cluster, aws_cloudwatch_log_group.control_plane]
 }
 
